@@ -2,6 +2,8 @@
 slint::include_modules!();
 
 mod fmt;
+mod history;
+mod accent;
 
 use crate::app::{self, Ev};
 use crate::manager::{Manager, Snapshot};
@@ -90,8 +92,12 @@ pub(crate) struct Ctl {
     order: Vec<String>,
     rows: Rc<VecModel<TaskItem>>,
     shown: Vec<String>,
+    older_open: bool,
+    divider: Option<usize>,
     settings: Settings,
     filter: String,
+    back: Vec<String>,
+    forward: Vec<String>,
     query: String,
     sel: HashSet<String>,
     anchor: Option<String>,
@@ -123,7 +129,7 @@ pub(crate) struct Ctl {
 
 pub fn run(m: Arc<Manager>) {
     let s = m.settings.lock().clone();
-    let _ = slint::set_xdg_app_id("trawl");
+    let _ = slint::set_xdg_app_id("vevila");
     let w = MainWindow::new().expect("pencere açılamadı");
     // çeviri ancak ilk bileşenden sonra seçilebiliyor
     apply_lang(&s.lang);
@@ -138,8 +144,12 @@ pub fn run(m: Arc<Manager>) {
         order: vec![],
         rows,
         shown: vec![],
+        older_open: false,
+        divider: None,
         settings: s.clone(),
         filter: "all".into(),
+        back: vec![],
+        forward: vec![],
         query: String::new(),
         sel: HashSet::new(),
         anchor: None,
@@ -273,8 +283,7 @@ fn wire(w: &MainWindow, tray: &Tray) {
     });
     api.on_set_filter(|f| {
         with(|c| {
-            c.filter = f.to_string();
-            c.refresh();
+            c.navigate(f.to_string());
         });
     });
     api.on_omni(|v| {
@@ -395,7 +404,13 @@ impl Ctl {
             "dark" => 2,
             _ => 0,
         });
-        theme.set_accent_name(ss(if st.accent.is_empty() { "cobalt" } else { st.accent.as_str() }));
+        if let Some(color) = accent::parse(&st.accent) {
+            theme.set_custom_color(color);
+            theme.set_custom_ink(accent::ink(color));
+            theme.set_accent_name("custom".into());
+        } else {
+            theme.set_accent_name(ss(if st.accent.is_empty() { "cobalt" } else { st.accent.as_str() }));
+        }
         theme.set_motion(match st.motion_mode.as_str() {
             "reduced" => 1,
             "off" => 2,
@@ -468,15 +483,19 @@ impl Ctl {
         self.timers.push(tm);
     }
 
-    fn list(&self) -> Vec<&TaskView> {
+    fn list(&self) -> (Vec<&TaskView>, usize) {
         let q = self.query.trim().to_lowercase();
-        self.order
-            .iter()
+        let mut list: Vec<_> = self.order.iter()
             .filter_map(|i| self.tasks.get(i))
-            .filter(|t| !self.hidden.contains(&t.id))
+            .filter(|t| !self.hidden.contains(&t.id) && matches(t, &self.filter))
             .filter(|t| q.is_empty() || format!("{} {} {}", t.name, t.title, t.url).to_lowercase().contains(&q))
-            .filter(|t| matches(t, &self.filter))
-            .collect()
+            .collect();
+        if self.filter != "all" {
+            if self.filter == "done" { history::arrange(&mut list, 0, false, true); }
+            return (list, 0);
+        }
+        let older = history::arrange(&mut list, crate::model::now(), q.is_empty(), self.older_open);
+        (list, older)
     }
 
     fn sel_ids(&self) -> Vec<String> {
@@ -491,9 +510,15 @@ impl Ctl {
     }
 
     pub(crate) fn refresh(&mut self) {
-        let items: Vec<TaskItem> = self.list().iter().map(|t| self.item(t)).collect();
-        let ids: Vec<String> = items.iter().map(|i| i.id.to_string()).collect();
-        if ids == self.shown {
+        let (tasks, older) = self.list();
+        let ids: Vec<_> = tasks.iter().map(|t| t.id.clone()).collect();
+        let mut items: Vec<_> = tasks.iter().map(|t| self.item(t)).collect();
+        // The section control is a visual row only, never a selectable task.
+        let divider = (older > 0).then(|| ids.len() - if self.older_open { older } else { 0 });
+        if let Some(i) = divider {
+            items.insert(i, TaskItem { archive_header: true, ..Default::default() });
+        }
+        if ids == self.shown && divider == self.divider {
             for (i, it) in items.into_iter().enumerate() {
                 if self.rows.row_data(i).as_ref() != Some(&it) {
                     self.rows.set_row_data(i, it);
@@ -502,17 +527,15 @@ impl Ctl {
         } else {
             self.rows.set_vec(items);
             self.shown = ids;
-        }
-        // Never apply bulk operations to rows hidden by a search or status filter.
-        if !self.sel.is_empty() {
+            self.divider = divider;
             let visible: HashSet<_> = self.shown.iter().collect();
             self.sel.retain(|i| visible.contains(i));
-        }
-        if self.anchor.as_ref().is_some_and(|i| !self.tasks.contains_key(i)) {
-            self.anchor = None;
-        }
-        if self.cursor.as_ref().is_some_and(|i| !self.tasks.contains_key(i)) {
-            self.cursor = None;
+            if self.anchor.as_ref().is_some_and(|i| !visible.contains(i)) {
+                self.anchor = None;
+            }
+            if self.cursor.as_ref().is_some_and(|i| !visible.contains(i)) {
+                self.cursor = None;
+            }
         }
         let s = self.s();
         let keys = ["all", "active", "queued", "done", "error"];
@@ -526,6 +549,8 @@ impl Ctl {
         }
         s.set_counts(model(counts));
         s.set_filter(ss(&self.filter));
+        s.set_can_back(!self.back.is_empty());
+        s.set_can_forward(!self.forward.is_empty());
         let title = match self.filter.as_str() {
             "all" => t("Tüm indirmeler"),
             "active" => t("İndiriliyor"),
@@ -535,13 +560,16 @@ impl Ctl {
             f => CATS.iter().find(|c| c.0 == f).map(|c| t(c.1)).unwrap_or_default(),
         };
         s.set_title(ss(title));
-        s.set_shown(self.shown.len() as i32);
+        s.set_shown((self.shown.len() + if self.older_open { 0 } else { older }) as i32);
+        s.set_older_count(older as i32);
+        s.set_older_open(self.older_open);
+        s.set_recent_count(self.divider.unwrap_or(self.shown.len()) as i32);
         s.set_has_tasks(self.tasks.values().any(|t| !self.hidden.contains(&t.id)));
         s.set_sel_count(self.sel_ids().len() as i32);
         let vis = || self.tasks.values().filter(|t| !self.hidden.contains(&t.id));
         s.set_any_active(vis().any(|t| active(t.status)));
         s.set_any_paused(vis().any(|t| t.status == Status::Paused));
-        s.set_any_done(vis().any(|t| t.status == Status::Done));
+        s.set_any_done(self.shown.iter().any(|id| self.tasks[id].status == Status::Done));
         self.status_bar();
         self.detail();
     }
@@ -626,6 +654,7 @@ impl Ctl {
             if h.is_empty() { t("Hazırlanıyor") } else { h }
         });
         TaskItem {
+            archive_header: false,
             id: ss(&tk.id),
             tip: ss(if tk.name.is_empty() { &tk.title } else { &tk.name }),
             name: ss(name),
@@ -821,7 +850,7 @@ impl Ctl {
     fn select(&mut self, id: &str, ctrl: bool, shift: bool) {
         if shift {
             if let Some(a) = self.anchor.clone() {
-                let v: Vec<String> = self.list().iter().map(|t| t.id.clone()).collect();
+                let v = &self.shown;
                 if let (Some(x), Some(y)) = (v.iter().position(|i| *i == a), v.iter().position(|i| i == id)) {
                     let (lo, hi) = if x < y { (x, y) } else { (y, x) };
                     if ctrl {
@@ -847,12 +876,16 @@ impl Ctl {
 
     fn scroll_to(&mut self, id: &str) {
         if let Some(i) = self.shown.iter().position(|x| x == id) {
-            self.w.invoke_scroll_to(i as i32);
+            let offset = usize::from(self.divider.is_some_and(|d| i >= d));
+            self.w.invoke_scroll_to((i + offset) as i32);
         }
     }
 
     fn show_task(&mut self, id: &str) {
         self.filter = "all".into();
+        if self.tasks.get(id).is_some_and(|t| history::is_older(t, crate::model::now())) {
+            self.older_open = true;
+        }
         self.query.clear();
         self.s().set_query("".into());
         self.select(id, false, false);
@@ -862,7 +895,7 @@ impl Ctl {
     }
 
     fn move_sel(&mut self, d: i32, extend: bool) {
-        let v: Vec<String> = self.list().iter().map(|t| t.id.clone()).collect();
+        let v = &self.shown;
         if v.is_empty() {
             return;
         }
@@ -913,8 +946,7 @@ impl Ctl {
                 _ => None,
             };
             if let Some(f) = f {
-                self.filter = f.into();
-                self.refresh();
+                self.navigate(f.into());
                 return true;
             }
         }
@@ -922,12 +954,12 @@ impl Ctl {
         if ctrl && kl == "v" {
             self.paste_add();
         } else if ctrl && kl == "a" {
-            self.sel = self.list().iter().map(|t| t.id.clone()).collect();
+            self.sel = self.shown.iter().cloned().collect();
             self.refresh();
         } else if is(Key::DownArrow) || is(Key::UpArrow) {
             self.move_sel(if is(Key::DownArrow) { 1 } else { -1 }, shift);
         } else if is(Key::Home) || is(Key::End) {
-            let v: Vec<String> = self.list().iter().map(|t| t.id.clone()).collect();
+            let v = &self.shown;
             if let Some(id) = if is(Key::Home) { v.first() } else { v.last() }.cloned() {
                 if shift && self.anchor.as_ref().is_none_or(|a| !v.iter().any(|x| x == a)) {
                     self.anchor = self.cursor.clone().filter(|c| v.iter().any(|x| x == c)).or_else(|| Some(id.clone()));
@@ -999,9 +1031,34 @@ impl Ctl {
     }
 
     // eylemler
+    fn navigate(&mut self, next: String) {
+        if next != self.filter {
+            self.back.push(std::mem::replace(&mut self.filter, next));
+            self.forward.clear();
+            self.refresh();
+            self.w.invoke_scroll_to(0);
+        }
+    }
+
     fn act(&mut self, a: &str, v: &str) {
         let m = self.m.clone();
         match a {
+            "nav-back" => {
+                if let Some(prev) = self.back.pop() {
+                    self.forward.push(std::mem::replace(&mut self.filter, prev));
+                    self.refresh();
+                    self.w.invoke_scroll_to(0);
+                }
+            }
+            "nav-forward" => {
+                if let Some(next) = self.forward.pop() {
+                    self.back.push(std::mem::replace(&mut self.filter, next));
+                    self.refresh();
+                    self.w.invoke_scroll_to(0);
+                }
+            }
+            "minimize" => self.w.window().set_minimized(true),
+            "maximize" => self.w.window().set_maximized(!self.w.window().is_maximized()),
             "open" => match v {
                 "add" => self.open_add("", Default::default(), ""),
                 x if x.starts_with("settings") => {
@@ -1048,8 +1105,15 @@ impl Ctl {
             }
             "resume-all" => crate::resume_all(&m),
             "pause-all" => crate::pause_all(&m),
+            "toggle-older" => {
+                self.older_open = !self.older_open;
+                self.refresh();
+                if let Some(i) = self.divider {
+                    self.w.invoke_scroll_to(i as i32);
+                }
+            }
             "clear-done" => {
-                let ids: Vec<String> = self.order.iter().filter(|i| !self.hidden.contains(*i) && self.tasks.get(*i).is_some_and(|t| t.status == Status::Done)).cloned().collect();
+                let ids: Vec<String> = self.shown.iter().filter(|i| self.tasks[*i].status == Status::Done).cloned().collect();
                 self.remove(ids);
             }
             "delete-confirm" => self.confirm_delete(),
@@ -1434,7 +1498,7 @@ impl Ctl {
         let modal_open = !self.s().get_modal().is_empty();
         match n["type"].as_str().unwrap_or("") {
             "ext_old" => {
-                self.toast("info", &t("Tarayıcı eklentisi eski"), &tf("Eklenti {have}, güncel {want}. Tarayıcının eklentiler sayfasında Trawlper'ı yenile.", &[("have", s("have")), ("want", s("want"))]), 30000, vec![]);
+                self.toast("info", &t("Tarayıcı eklentisi eski"), &tf("Eklenti {have}, güncel {want}. Tarayıcının eklentiler sayfasında Vevila'yı yenile.", &[("have", s("have")), ("want", s("want"))]), 30000, vec![]);
             }
             "done" => {
                 let id = s("id");
@@ -1617,7 +1681,7 @@ fn chime() {
         }
         // shortcut: linux'ta sistem sesine yaslanıyor, canberra yoksa sessiz
         #[cfg(not(windows))]
-        let _ = std::process::Command::new("canberra-gtk-play").args(["-i", "complete", "-d", "Trawlper"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+        let _ = std::process::Command::new("canberra-gtk-play").args(["-i", "complete", "-d", "Vevila"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
     });
 }
 
@@ -1629,12 +1693,12 @@ fn taskbar(w: &MainWindow, n: u32, pct: u64, unknown: bool) {
 #[cfg(not(windows))]
 fn taskbar(_: &MainWindow, _: u32, _: u64, _: bool) {}
 
-/// yalnızca debug: TRAWL_DEMO="key:Down;menu:1;open:add" adımlarını sırayla oynatıp her adımın görüntüsünü kaydeder
+/// yalnızca debug: VEVILA_DEMO="key:Down;menu:1;open:add" adımlarını sırayla oynatıp her adımın görüntüsünü kaydeder
 #[cfg(debug_assertions)]
 fn demo() -> Option<slint::Timer> {
     use slint::platform::Key;
-    let spec = std::env::var("TRAWL_DEMO").ok()?;
-    let dir = std::path::PathBuf::from(std::env::var("TRAWL_DEMO_DIR").unwrap_or_else(|_| "/tmp".into()));
+    let spec = std::env::var("VEVILA_DEMO").ok()?;
+    let dir = std::path::PathBuf::from(std::env::var("VEVILA_DEMO_DIR").unwrap_or_else(|_| "/tmp".into()));
     let steps: Vec<String> = spec.split(';').map(String::from).collect();
     let n = std::cell::Cell::new(0usize);
     let tm = slint::Timer::default();
@@ -1644,7 +1708,7 @@ fn demo() -> Option<slint::Timer> {
         // gerçek olaylar with dışında gönderilmeli, yoksa geri çağrılar iç içe ödünç yüzünden atlanır
         if let Some((a, v)) = steps.get(i).and_then(|s| s.split_once(':')) {
             let w = with(|c| c.w.as_weak());
-            if let (Some(Some(w)), true) = (w.map(|w| w.upgrade()), a == "press" || a == "click") {
+            if let (Some(Some(w)), true) = (w.map(|w| w.upgrade()), matches!(a, "press" | "click" | "hover")) {
                 use slint::platform::{PointerEventButton, WindowEvent};
                 let win = w.window();
                 if a == "press" {
@@ -1660,8 +1724,10 @@ fn demo() -> Option<slint::Timer> {
                     let (x, y) = v.split_once(',').unwrap_or(("0", "0"));
                     let position = slint::LogicalPosition::new(x.parse().unwrap_or(0.0), y.parse().unwrap_or(0.0));
                     win.dispatch_event(WindowEvent::PointerMoved { position });
-                    win.dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
-                    win.dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
+                    if a == "click" {
+                        win.dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
+                        win.dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
+                    }
                 }
             }
         }
@@ -1732,13 +1798,13 @@ async fn check_updates() {
                     Some(url) => match crate::update::fetch(&url).await {
                         Ok(p) => later(move |c| {
                             c.update = Some(p);
-                            c.toast("ok", &tf("Trawlper {v} hazır", &[("v", r.version)]), &t("Kapatınca kendini günceller"), 15000, vec![(t("Şimdi yeniden başlat"), Box::new(|c: &mut Ctl| c.restart_update()))]);
+                            c.toast("ok", &tf("Vevila {v} hazır", &[("v", r.version)]), &t("Kapatınca kendini günceller"), 15000, vec![(t("Şimdi yeniden başlat"), Box::new(|c: &mut Ctl| c.restart_update()))]);
                         }),
                         Err(e) => eprintln!("güncelleme inmedi: {e}"),
                     },
                     None => later(move |c| {
                         let page = r.page.clone();
-                        c.toast("info", &tf("Trawlper {v} çıktı", &[("v", r.version)]), "", 15000, vec![(t("İndir"), Box::new(move |_: &mut Ctl| drop(app::open_path(&page))))]);
+                        c.toast("info", &tf("Vevila {v} çıktı", &[("v", r.version)]), "", 15000, vec![(t("İndir"), Box::new(move |_: &mut Ctl| drop(app::open_path(&page))))]);
                     }),
                 }
             }

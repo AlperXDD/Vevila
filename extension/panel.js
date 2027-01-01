@@ -1,9 +1,9 @@
 // her videonun üstüne İndir düğmesi ve kalite paneli. youtube'da oynatıcı altındaki düğme de duruyor
 (() => {
   // eklenti yenilenince tekrar enjekte ediliyor, eskisi kendini kapatsın
-  const ME = Symbol("trawl");
-  window.__trawlPanel = ME;
-  const alive = () => window.__trawlPanel === ME && !!chrome.runtime?.id;
+  const ME = Symbol("vevila");
+  window.__vevilaPanel = ME;
+  const alive = () => window.__vevilaPanel === ME && !!chrome.runtime?.id;
   const HOST = location.hostname.replace(/^www\./, "").toLowerCase();
   const MIN_W = 200, MIN_H = 120, IDLE = 2500;
   const cfg = { off: false, hide: [] };
@@ -54,9 +54,9 @@
   };
   function ensure() {
     if (root?.isConnected) return;
-    root = document.createElement("trawl-panel");
+    root = document.createElement("vevila-panel");
     sh = root.attachShadow({ mode: "closed" });
-    sh.innerHTML = `<style>${CSS}</style><button class="b" aria-haspopup="menu" aria-expanded="false" title="Trawlper ile indir">${ICON}<span>İndir</span></button><div class="m" role="menu"></div>`;
+    sh.innerHTML = `<style>${CSS}</style><button class="b" aria-haspopup="menu" aria-expanded="false" title="Vevila ile indir">${ICON}<span>İndir</span></button><div class="m" role="menu"></div>`;
     btn = sh.querySelector(".b");
     menu = sh.querySelector(".m");
     btn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); open ? close() : openMenu(); });
@@ -129,7 +129,7 @@
     if (!alive()) return close(true);
     // youtube izleme sayfasında oynatıcı altındaki düğme var, ikincisi gereksiz
     if (open) return;
-    if (hiddenHere() || document.getElementById("trawl-yt-btn")) return close(true);
+    if (hiddenHere() || document.getElementById("vevila-yt-btn")) return close(true);
     if (document.fullscreenElement) return close(true);
     if (root && e.composedPath().includes(root)) return;
     const v = videoAt(e.clientX, e.clientY);
@@ -157,10 +157,10 @@
     btn.setAttribute("aria-expanded", "true");
     message("Kaynaklar aranıyor…");
     const v = cur;
-    const r = await chrome.runtime.sendMessage({ type: "sources", src: v.currentSrc || v.src || "", drm: v.getAttribute("data-trawl-drm") === "1", title: document.title }).catch(() => null);
+    const r = await chrome.runtime.sendMessage({ type: "sources", src: v.currentSrc || v.src || "", drm: v.getAttribute("data-vevila-drm") === "1", title: document.title }).catch(() => null);
     if (!open || cur !== v) return;
     if (!r) return message("Eklentiye ulaşılamadı. Sayfayı yenileyip yeniden dene.", "bad");
-    if (!r.ok) return message("Trawlper kapalı. Uygulamayı aç, sonra yeniden dene.", "bad");
+    if (!r.ok) return message("Vevila kapalı. Uygulamayı aç, sonra yeniden dene.", "bad");
     menu.replaceChildren();
     if (r.drm && !r.rows.some((x) => !x.page)) menu.append(el("div", "msg bad", "Bu video korumalı (DRM), indirilemez."));
     let pageDone = false;
@@ -180,7 +180,7 @@
       // sadece sayfa satırı var, kaynak ağda daha görünmedi
       const mse = /^blob:/.test(v.currentSrc || v.src || "");
       menu.prepend(el("div", "msg", mse
-        ? "Bu video parça parça yükleniyor ve listesi henüz yakalanmadı. Videoyu başa sarıp oynat, sonra yeniden aç. Olmazsa sayfayı Trawlper'da aç."
+        ? "Bu video parça parça yükleniyor ve listesi henüz yakalanmadı. Videoyu başa sarıp oynat, sonra yeniden aç. Olmazsa sayfayı Vevila'da aç."
         : "Bu videonun kaynağı henüz görünmedi. Videoyu birkaç saniye oynat, sonra yeniden aç."));
     }
     menu.append(el("div", "sep"));
@@ -200,10 +200,10 @@
     const r = await chrome.runtime.sendMessage({ type: "panelSend", row, title: document.title }).catch(() => null);
     if (!open) return;
     if (r?.ok) {
-      message(row.mode === "ask" ? "Trawlper'da açıldı" : "İndirme başladı", "ok");
+      message(row.mode === "ask" ? "Vevila'da açıldı" : "İndirme başladı", "ok");
       setTimeout(() => close(true), 1200);
     } else {
-      message("Trawlper kapalı. Uygulamayı aç, sonra yeniden dene.", "bad");
+      message("Vevila kapalı. Uygulamayı aç, sonra yeniden dene.", "bad");
     }
   }
 })();

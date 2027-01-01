@@ -50,6 +50,13 @@ export global Cfg {
     in-out property <int> cookies-i;
     in-out property <int> theme-i;
     in-out property <int> accent-i;
+    pure callback hsv(float, float, float) -> color;
+    pure callback hex(color) -> string;
+    pure callback valid-hex(string) -> bool;
+    pure callback decode(string) -> color;
+    pure callback hue(color) -> float;
+    pure callback sat(color) -> float;
+    pure callback val(color) -> float;
     in-out property <int> density-i;
     in-out property <int> motion-i;
     in-out property <int> lang-i;
@@ -289,7 +296,102 @@ component FolderBtn inherits Rectangle {
     }
 }
 
+component AccentPicker inherits VerticalLayout {
+    callback close-picker();
+    property <float> hue;
+    property <float> sat;
+    property <float> val;
+    property <string> code;
+    property <bool> valid: Cfg.valid-hex(code);
+    function load-color(c: color) {
+        root.hue = Cfg.hue(c);
+        root.sat = Cfg.sat(c);
+        root.val = Cfg.val(c);
+    }
+    function update-code() { root.code = Cfg.hex(Cfg.hsv(root.hue, root.sat, root.val)); }
+    function apply-color() {
+        if root.valid {
+            Cfg.set-str("accent", root.code);
+            root.close-picker();
+        }
+    }
+    init => { root.load-color(Theme.accent); root.code = Cfg.hex(Theme.accent); }
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-bottom: 14px;
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 14px;
+        height: 136px;
+        Rectangle {
+            horizontal-stretch: 1;
+            border-radius: 6px;
+            clip: true;
+            background: @linear-gradient(90deg, #fff, Cfg.hsv(root.hue, 1, 1));
+            Rectangle { background: @linear-gradient(180deg, #0000, #000); }
+            Rectangle {
+                x: clamp(root.sat * parent.width - 7px, 0px, parent.width - 14px);
+                y: clamp((1 - root.val) * parent.height - 7px, 0px, parent.height - 14px);
+                width: 14px; height: 14px; border-radius: 7px;
+                border-width: 2px; border-color: white;
+                Rectangle { width: 10px; height: 10px; border-radius: 5px; border-width: 1px; border-color: #0009; }
+            }
+            TouchArea {
+                mouse-cursor: crosshair;
+                function pick() {
+                    root.sat = clamp(self.mouse-x / self.width, 0, 1);
+                    root.val = 1 - clamp(self.mouse-y / self.height, 0, 1);
+                    root.update-code();
+                }
+                pointer-event(e) => { if e.kind == PointerEventKind.down { self.pick(); } }
+                moved => { if self.pressed { self.pick(); } }
+            }
+        }
+        Rectangle {
+            width: 26px;
+            border-radius: 5px;
+            background: @linear-gradient(180deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+            Rectangle {
+                height: 6px; border-radius: 2px; border-width: 2px; border-color: white;
+                background: #0009;
+                y: clamp(root.hue / 360 * parent.height - 3px, 0px, parent.height - 6px);
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                function pick() {
+                    root.hue = clamp(self.mouse-y / self.height, 0, 1) * 359.99;
+                    root.update-code();
+                }
+                pointer-event(e) => { if e.kind == PointerEventKind.down { self.pick(); } }
+                moved => { if self.pressed { self.pick(); } }
+            }
+        }
+        VerticalLayout {
+            width: 152px;
+            spacing: 7px;
+            Rectangle {
+                border-radius: 6px; border-width: 1px; border-color: Theme.border;
+                background: root.valid ? Cfg.decode(root.code) : Theme.surface-2;
+            }
+            Text { text: root.valid ? @tr("Renk kodu") : @tr("Örnek: #A855F7"); color: root.valid ? Theme.text-2 : Theme.error; font-size: 12px; }
+            Field {
+                text <=> root.code;
+                mono: true;
+                edited(v) => { if Cfg.valid-hex(v) { root.load-color(Cfg.decode(v)); } }
+                accepted(v) => { root.apply-color(); }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 8px;
+        Btn { text: @tr("Vazgeç"); kind: "ghost"; clicked => { root.close-picker(); } }
+        Btn { text: @tr("Rengi uygula"); enabled: root.valid; kind: "primary"; clicked => { root.apply-color(); } }
+    }
+}
+
 export component SettingsDialog inherits Sheet {
+    property <bool> picking;
     w: 860px;
     property <bool> adv-genel;
     property <bool> adv-indirme;
@@ -478,7 +580,7 @@ export component SettingsDialog inherits Sheet {
                                     if Cfg.schedule: Sep { }
                                     if Cfg.schedule: Line {
                                         label: @tr("Saat aralığı");
-                                        desc: @tr("Bilgisayar açık ve Trawlper çalışıyor olmalı");
+                                        desc: @tr("Bilgisayar açık ve Vevila çalışıyor olmalı");
                                         TimeField { text: Cfg.sched-start; done(v) => { Cfg.set-str("schedule_start", v); } }
                                         Text { text: @tr("ile"); color: Theme.text-3; vertical-alignment: center; }
                                         TimeField { text: Cfg.sched-stop; done(v) => { Cfg.set-str("schedule_stop", v); } }
@@ -554,9 +656,16 @@ export component SettingsDialog inherits Sheet {
                                         border-width: 2px;
                                         border-color: Cfg.accent-i == i ? Theme.text : transparent;
                                         Rectangle { width: 18px; height: 18px; border-radius: 9px; background: c; }
-                                        TouchArea { mouse-cursor: pointer; clicked => { Cfg.set-int("accent_i", i); } }
+                                        TouchArea { mouse-cursor: pointer; clicked => { root.picking = false; Cfg.set-int("accent_i", i); } }
                                     }
+                                    if Cfg.accent-i == -1: Rectangle {
+                                        width: 28px; height: 28px; border-radius: 14px;
+                                        border-width: 2px; border-color: Theme.text;
+                                        Rectangle { width: 18px; height: 18px; border-radius: 9px; background: Theme.accent; }
+                                    }
+                                    Btn { text: @tr("Renk seç"); small: true; clicked => { root.picking = !root.picking; } }
                                 }
+                                if root.picking: AccentPicker { close-picker => { root.picking = false; } }
                                 Sep { }
                                 Line { label: "Dil / Language"; desc: @tr("Uygulama arayüzünün dili"); Seg { items: ["Türkçe", "English"]; current: Cfg.lang-i; picked(i) => { Cfg.set-int("lang_i", i); } } }
                             }
@@ -573,9 +682,9 @@ export component SettingsDialog inherits Sheet {
                         }
                         if Cfg.tab == "tarayici": Pane {
                             Group {
-                                SwitchRow { label: @tr("Tarayıcı indirmelerini yakala"); desc: @tr("Tarayıcıda başlayan indirmeleri otomatik Trawlper'a aktarır"); on: Cfg.intercept; toggled => { Cfg.set-bool("intercept", !Cfg.intercept); } }
+                                SwitchRow { label: @tr("Tarayıcı indirmelerini yakala"); desc: @tr("Tarayıcıda başlayan indirmeleri otomatik Vevila'ya aktarır"); on: Cfg.intercept; toggled => { Cfg.set-bool("intercept", !Cfg.intercept); } }
                                 Sep { }
-                                SwitchRow { label: @tr("İndirme gelince öne getir"); desc: @tr("Tarayıcıdan indirme gelince Trawlper penceresini açar"); on: Cfg.focus-on-add; toggled => { Cfg.set-bool("focus_on_add", !Cfg.focus-on-add); } }
+                                SwitchRow { label: @tr("İndirme gelince öne getir"); desc: @tr("Tarayıcıdan indirme gelince Vevila penceresini açar"); on: Cfg.focus-on-add; toggled => { Cfg.set-bool("focus_on_add", !Cfg.focus-on-add); } }
                             }
                             Group {
                                 Line {
@@ -647,7 +756,7 @@ export component SettingsDialog inherits Sheet {
                                         }
                                     }
                                 }
-                                Text { text: @tr("İpucu: Bir bağlantıya") + " Alt " + @tr("basılıyken tıklarsan, kurallar ne derse desin Trawlper'a gider."); color: Theme.text-2; font-size: 12px; wrap: word-wrap; }
+                                Text { text: @tr("İpucu: Bir bağlantıya") + " Alt " + @tr("basılıyken tıklarsan, kurallar ne derse desin Vevila'ya gider."); color: Theme.text-2; font-size: 12px; wrap: word-wrap; }
                             }
                         }
                         if Cfg.tab == "kurallar": Pane {
@@ -757,7 +866,7 @@ export component SettingsDialog inherits Sheet {
                                         }
                                     }
                                 }
-                                Text { text: @tr("Kurulum konumu:") + (Cfg.win ? " %APPDATA%\\Trawl\\bin" : " ~/.local/share/Trawl/bin") + " · " + @tr("Sistemde zaten varsa onlar kullanılır."); color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
+                                Text { text: @tr("Kurulum konumu:") + (Cfg.win ? " %APPDATA%\\Vevila\\bin" : " ~/.local/share/Vevila/bin") + " · " + @tr("Sistemde zaten varsa onlar kullanılır."); color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
                             }
                         }
                         if Cfg.tab == "hakkinda": Pane {
@@ -772,13 +881,13 @@ export component SettingsDialog inherits Sheet {
                                         alignment: center;
                                         horizontal-stretch: 1;
                                         spacing: 2px;
-                                        Text { text: "Trawlper"; color: Theme.text; font-size: 16px; font-weight: 600; }
+                                        Text { text: "Vevila"; color: Theme.text; font-size: 16px; font-weight: 600; }
                                         Text { text: @tr("Sürüm {0}", Cfg.version) + " · " + @tr("Dosya, video ve ses indirme yöneticisi"); color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
                                     }
                                 }
                             }
                             Group {
-                                About { k: @tr("Veri klasörü"); v: Cfg.win ? "%APPDATA%\\Trawl" : "~/.local/share/Trawl"; }
+                                About { k: @tr("Veri klasörü"); v: Cfg.win ? "%APPDATA%\\Vevila" : "~/.local/share/Vevila"; }
                                 Sep { }
                                 About { k: @tr("Özellikler"); v: @tr("Hızlı parça indirme, kaldığı yerden devam, video ve ses indirme"); }
                             }
@@ -796,7 +905,7 @@ export component SettingsDialog inherits Sheet {
                                 Sep { }
                                 About { k: @tr("Arayüz"); v: @tr("Slint ile yerel çizim, webview yok"); }
                                 Sep { }
-                                About { k: @tr("Lisanslar"); v: @tr("yt-dlp (Unlicense), FFmpeg (LGPL 2.1), deno (MIT), Plus Jakarta Sans ve JetBrains Mono (OFL), Phosphor (MIT), Slint (Royalty-free)"); }
+                                About { k: @tr("Lisanslar"); v: @tr("yt-dlp (Unlicense), FFmpeg (LGPL 2.1), deno (MIT), Google Sans Flex ve Google Sans Code (OFL), Phosphor (MIT), Slint (Royalty-free)"); }
                             }
                         }
                     }

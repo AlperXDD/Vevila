@@ -3,20 +3,20 @@
 (() => {
   const P = HTMLMediaElement.prototype;
   const orig = P.setMediaKeys;
-  if (!orig || orig.__trawl) return;
+  if (!orig || orig.__vevila) return;
   const wrapped = function (keys) {
-    try { if (keys) this.setAttribute("data-trawl-drm", "1"); } catch {}
+    try { if (keys) this.setAttribute("data-vevila-drm", "1"); } catch {}
     return orig.apply(this, arguments);
   };
-  wrapped.__trawl = true;
+  wrapped.__vevila = true;
   P.setMediaKeys = wrapped;
 })();
 
 // bazı siteler m3u8/mpd'yi uzantısız bir api adresinden text/plain diye veriyor, ağ dinleyicisi bunu
 // tanıyamıyor. içeriğin ilk baytlarına bakıp içerikten yakala
 (() => {
-  if (window.__trawlSniff) return;
-  window.__trawlSniff = true;
+  if (window.__vevilaSniff) return;
+  window.__vevilaSniff = true;
   const seen = new Set();
   const skip = /\.(m3u8|mpd|js|mjs|css|png|jpe?g|gif|webp|svg|woff2?|ttf|ico|mp4|webm|ts|m4s|aac|mp3)(\?|#|$)/i;
   const report = (url, head) => {
@@ -24,7 +24,7 @@
     const kind = /^\s*#EXTM3U/.test(head) ? "hls" : /<MPD[\s>]/i.test(head) ? "dash" : "";
     if (!kind) return;
     seen.add(url);
-    window.postMessage({ __trawl: "manifest", url, kind }, "*");
+    window.postMessage({ __vevila: "manifest", url, kind }, "*");
   };
   const worth = (url, type) => /^https?:/i.test(url) && !skip.test(url) && !/^(image|video|audio|font)\//i.test(type || "");
   const ofetch = window.fetch;

@@ -280,7 +280,11 @@ pub async fn run_with(t: Arc<Task>, lim: Arc<Limiter>, conns: u32) -> Result<()>
         d.status = Status::Downloading;
         PathBuf::from(&d.path)
     };
-    let part = PathBuf::from(format!("{}.trawl", path.display()));
+    let part = PathBuf::from(format!("{}.vevila", path.display()));
+    let legacy = PathBuf::from(format!("{}.trawl", path.display()));
+    if !part.exists() && legacy.is_file() && t.get_done() > 0 {
+        std::fs::rename(legacy, &part)?;
+    }
     if let Some(dir) = part.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -700,7 +704,7 @@ mod tests {
         use std::sync::atomic::Ordering;
         use std::sync::Arc;
         let url = "https://pixeldrain.com/api/file/pZMhNTcz?download";
-        let dir = std::env::temp_dir().join(format!("trawl-pd-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vevila-pd-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let t = Arc::new(Task::new(TaskData { url: url.into(), folder: dir.to_string_lossy().into(), conns_max: 8, ..Default::default() }));
         let run = tokio::spawn(super::run_with(t.clone(), Arc::new(crate::manager::Limiter::new()), 8));
@@ -716,7 +720,7 @@ mod tests {
         let limit = super::host_limits().lock().get("pixeldrain.com").map(|x| x.0);
         // baştan inen kısım sunucudakiyle aynı mı
         let seg0 = t.d.lock().segs.iter().find(|s| s.s == 0).map(|s| s.p).unwrap_or(0).min(1 << 20);
-        let local = std::fs::read(format!("{path}.trawl")).unwrap_or_default();
+        let local = std::fs::read(format!("{path}.vevila")).unwrap_or_default();
         let remote = if seg0 > 0 {
             reqwest::Client::new().get(url).header("Range", format!("bytes=0-{}", seg0 - 1)).send().await.unwrap().bytes().await.unwrap().to_vec()
         } else {

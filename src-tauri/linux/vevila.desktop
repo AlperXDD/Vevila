@@ -1,0 +1,9 @@
+[Desktop Entry]
+Categories=Utility;Network;
+Comment=Vevila Download Manager
+Exec=vevila
+Icon=vevila
+Name=Vevila
+StartupWMClass=vevila
+Terminal=false
+Type=Application

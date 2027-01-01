@@ -27,7 +27,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use util::*;
 
-pub const APP_ID: &str = "app.trawl.downloader";
+pub const APP_ID: &str = "app.vevila.downloader";
 
 type M<'a> = &'a Arc<Manager>;
 type R<T> = Result<T, String>;
@@ -313,14 +313,12 @@ fn ext_folder() -> String {
     if let Some(d) = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())) {
         c.push(d.join("extension"));
         // deb/rpm'de exe /usr/bin'de, kaynaklar /usr/lib altında
-        c.push(d.join("../lib/Trawlper/extension"));
-        c.push(d.join("../lib/Trawl/extension"));
-        c.push(d.join("../lib/trawl/extension"));
+        c.push(d.join("../lib/Vevila/extension"));
+        c.push(d.join("../lib/vevila/extension"));
     }
     if let Some(a) = std::env::var_os("APPDIR") {
-        c.push(std::path::PathBuf::from(&a).join("usr/lib/Trawlper/extension"));
-        c.push(std::path::PathBuf::from(&a).join("usr/lib/Trawl/extension"));
-        c.push(std::path::PathBuf::from(a).join("usr/lib/trawl/extension"));
+        c.push(std::path::PathBuf::from(&a).join("usr/lib/Vevila/extension"));
+        c.push(std::path::PathBuf::from(a).join("usr/lib/vevila/extension"));
     }
     c.push(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("extension"));
     let p = c.into_iter().find(|p| p.exists()).unwrap_or_default();
@@ -343,7 +341,7 @@ fn close_window(m: M) -> bool {
     if first {
         m.app.send(app::Ev::Settings(m.settings.lock().clone()));
         m.save();
-        app::notify("Trawlper arka planda çalışıyor", "İndirmeler sürüyor. Simgeye tıklayınca pencere açılır; kapatmak için sağ tık › Çıkış.");
+        app::notify("Vevila arka planda çalışıyor", "İndirmeler sürüyor. Simgeye tıklayınca pencere açılır; kapatmak için sağ tık › Çıkış.");
     }
     true
 }
@@ -450,7 +448,7 @@ pub fn run() {
     crash_log();
     // Isolated screenshots must not change native host registration or intercept downloads.
     #[cfg(debug_assertions)]
-    if std::env::var_os("TRAWL_DEMO").is_some() && util::portable_dir().is_some() {
+    if std::env::var_os("VEVILA_DEMO").is_some() && util::portable_dir().is_some() {
         let _rt = app::rt().enter();
         ui::run(Manager::new(app::App::default()));
         return;

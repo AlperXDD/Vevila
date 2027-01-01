@@ -29,7 +29,7 @@ fn allowed(h: &HeaderMap) -> bool {
 
 // GET'te Origin her zaman gelmiyor. özel başlığı web sayfası ön kontrolsüz gönderemez, ön kontrolü de cors reddediyor
 fn from_ext(h: &HeaderMap) -> bool {
-    allowed(h) || h.contains_key("x-trawl")
+    allowed(h) || h.contains_key("x-vevila")
 }
 
 #[derive(Deserialize, Default)]
@@ -88,7 +88,7 @@ fn older(have: &str, want: &str) -> bool {
 async fn ping(State(m): State<Arc<Manager>>, h: HeaderMap, Query(q): Query<BTreeMap<String, String>>) -> Json<Value> {
     // ping'de sürüm ve tarayıcı da geliyor (GET'te Origin her zaman olmuyor)
     if !from_ext(&h) {
-        return Json(json!({"app": "Trawl"}));
+        return Json(json!({"app": "Vevila"}));
     }
     if let Some(v) = q.get("v") {
         if let Some(ua) = h.get("user-agent").and_then(|v| v.to_str().ok()) {
@@ -105,7 +105,7 @@ async fn ping(State(m): State<Arc<Manager>>, h: HeaderMap, Query(q): Query<BTree
     }
     let s = m.settings.lock();
     let exts: Vec<String> = s.intercept_exts.split_whitespace().map(|e| e.trim_start_matches('.').to_lowercase()).collect();
-    Json(json!({"app": "Trawl", "version": env!("CARGO_PKG_VERSION"), "proto": 2, "intercept": s.intercept, "min_kb": s.min_intercept_kb,
+    Json(json!({"app": "Vevila", "version": env!("CARGO_PKG_VERSION"), "proto": 2, "intercept": s.intercept, "min_kb": s.min_intercept_kb,
         "exts": exts, "skip": s.intercept_skip, "ask_mb": s.intercept_ask_mb}))
 }
 
@@ -221,9 +221,9 @@ struct InstanceReq {
     url: String,
 }
 
-/// ikinci kez açılan Trawl buraya haber verip kapanıyor. web sayfası özel başlığı ön kontrolsüz yollayamaz
+/// ikinci kez açılan Vevila buraya haber verip kapanıyor. web sayfası özel başlığı ön kontrolsüz yollayamaz
 async fn instance(State(m): State<Arc<Manager>>, h: HeaderMap, Json(r): Json<InstanceReq>) -> StatusCode {
-    if h.contains_key("origin") || h.get("x-trawl-instance").is_none() {
+    if h.contains_key("origin") || h.get("x-vevila-instance").is_none() {
         return StatusCode::FORBIDDEN;
     }
     show(&m.app);
@@ -233,17 +233,17 @@ async fn instance(State(m): State<Arc<Manager>>, h: HeaderMap, Json(r): Json<Ins
     StatusCode::OK
 }
 
-/// zaten açık bir Trawl varsa öne getirir, true dönerse bu örnek kapanmalı
+/// zaten açık bir Vevila varsa öne getirir, true dönerse bu örnek kapanmalı
 pub fn hand_off(url: Option<&str>) -> bool {
     use std::io::{Read, Write};
-    // geliştirirken asıl Trawl açıkken ikinci kopya denenebilsin
-    if cfg!(debug_assertions) && std::env::var_os("TRAWL_DEMO").is_some() {
+    // geliştirirken asıl Vevila açıkken ikinci kopya denenebilsin
+    if cfg!(debug_assertions) && std::env::var_os("VEVILA_DEMO").is_some() {
         return false;
     }
     let Ok(mut s) = std::net::TcpStream::connect_timeout(&([127, 0, 0, 1], PORT).into(), std::time::Duration::from_millis(400)) else { return false };
     let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(2)));
     let body = json!({"url": url.unwrap_or("")}).to_string();
-    let req = format!("POST /instance HTTP/1.1\r\nHost: 127.0.0.1\r\nx-trawl-instance: 1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+    let req = format!("POST /instance HTTP/1.1\r\nHost: 127.0.0.1\r\nx-vevila-instance: 1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
     if s.write_all(req.as_bytes()).is_err() {
         return false;
     }
@@ -264,7 +264,7 @@ pub async fn serve(m: Arc<Manager>) {
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::predicate(|o: &HeaderValue, _| o.to_str().map(ext_origin).unwrap_or(false)))
         .allow_methods([Method::GET, Method::POST])
-        .allow_headers([axum::http::header::CONTENT_TYPE, axum::http::HeaderName::from_static("x-trawl")]);
+        .allow_headers([axum::http::header::CONTENT_TYPE, axum::http::HeaderName::from_static("x-vevila")]);
     let app = Router::new()
         .route("/ping", get(ping))
         .route("/add", post(add))
@@ -304,7 +304,7 @@ mod tests {
     }
 
     #[test]
-    fn only_trawl_extension_origin() {
+    fn only_vevila_extension_origin() {
         let id = crate::native::CHROME_IDS[0];
         assert!(super::ext_origin(&format!("chrome-extension://{id}")));
         assert!(super::ext_origin(&format!("chrome-extension://{id}/")));

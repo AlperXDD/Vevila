@@ -149,6 +149,49 @@ fn read_state(p: &std::path::Path) -> Option<StateFile> {
 }
 
 // bozuk dosyanın üstüne boş durum yazılmasın: kenara al, yedekten aç
+fn migrate_paths(sf: &mut StateFile, downloads: &std::path::Path) {
+    for name in ["Trawl", "Trawlper"] {
+        let old = downloads.join(name);
+        let new = downloads.join("Vevila");
+        let remap = |s: &mut String| {
+            if let Ok(tail) = std::path::Path::new(s).strip_prefix(&old) {
+                let dest = if tail.as_os_str().is_empty() { new.clone() } else { new.join(tail) };
+                *s = dest.to_string_lossy().into_owned();
+            }
+        };
+        remap(&mut sf.settings.folder);
+        for rule in &mut sf.settings.rules { remap(&mut rule.folder); }
+        for task in &mut sf.tasks {
+            // Existing files stay at their true location, even after the default changes.
+            if task.status == Status::Done || task.done > 0 { continue; }
+            if !task.path.is_empty() && (std::path::Path::new(&task.path).exists()
+                || PathBuf::from(format!("{}.trawl", task.path)).exists()
+                || PathBuf::from(format!("{}.vevila", task.path)).exists()) { continue; }
+            remap(&mut task.folder);
+            remap(&mut task.path);
+        }
+    }
+}
+
+#[test]
+fn migration_preserves_history_and_custom_destinations() {
+    let mut sf = StateFile::default();
+    let root = std::path::Path::new("Downloads");
+    let old = root.join("Trawl").to_string_lossy().to_string();
+    sf.settings.folder = old.clone();
+    for status in [Status::Queued, Status::Done, Status::Paused] {
+        sf.tasks.push(TaskData { status, folder: old.clone(), done: if status == Status::Paused { 8 } else { 0 }, ..Default::default() });
+    }
+    migrate_paths(&mut sf, root);
+    assert_eq!(sf.settings.folder, root.join("Vevila").to_string_lossy());
+    assert_eq!(sf.tasks[0].folder, sf.settings.folder);
+    assert_eq!(sf.tasks[1].folder, old);
+    assert_eq!(sf.tasks[2].folder, old);
+    sf.settings.folder = "custom".into();
+    migrate_paths(&mut sf, root);
+    assert_eq!(sf.settings.folder, "custom");
+}
+
 fn load_state() -> StateFile {
     let p = state_path();
     let bak = p.with_extension("bak");
@@ -164,7 +207,8 @@ fn load_state() -> StateFile {
 
 impl Manager {
     pub fn new(app: App) -> Arc<Self> {
-        let sf = load_state();
+        let mut sf = load_state();
+        migrate_paths(&mut sf, &dirs_download());
         let auto = sf.settings.auto_resume;
         let tasks = sf
             .tasks
@@ -574,7 +618,7 @@ impl Manager {
                         // sunucu ortadan parça vermiyor, kullanıcıya bırakmadan tek bağlantıyla baştan al
                         let mut d = t.d.lock();
                         if !d.path.is_empty() {
-                            let _ = std::fs::remove_file(format!("{}.trawl", d.path));
+                            let _ = std::fs::remove_file(format!("{}.vevila", d.path));
                             d.path.clear();
                         }
                         d.conns_max = 1;
@@ -736,7 +780,7 @@ impl Manager {
             return;
         }
         if d.kind == Kind::Http && !d.path.is_empty() {
-            let _ = std::fs::remove_file(format!("{}.trawl", d.path));
+            let _ = std::fs::remove_file(format!("{}.vevila", d.path));
             d.path.clear();
         }
         if d.error.contains("parçalı") {
@@ -778,7 +822,7 @@ impl Manager {
         self.tasks.lock().retain(|x| !Arc::ptr_eq(x, &t));
         if d.status != Status::Done {
             if !d.path.is_empty() {
-                let _ = std::fs::remove_file(format!("{}.trawl", d.path));
+                let _ = std::fs::remove_file(format!("{}.vevila", d.path));
             }
             if d.kind == Kind::Media {
                 media::cleanup(&d.folder, &d.title);

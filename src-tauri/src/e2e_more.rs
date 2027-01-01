@@ -114,7 +114,7 @@ fn srv(data: Vec<u8>, fail: u32, sum: String) -> Srv {
 }
 
 fn tmp(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("trawl-e2e2-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("vevila-e2e2-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d

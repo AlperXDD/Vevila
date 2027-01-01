@@ -2,8 +2,8 @@
 use serde_json::Value;
 use std::path::PathBuf;
 
-// Only check releases when a Trawlper distribution endpoint is configured.
-const API: Option<&str> = option_env!("TRAWLPER_RELEASE_API");
+// Only check releases when a Vevila distribution endpoint is configured.
+const API: Option<&str> = option_env!("VEVILA_RELEASE_API");
 
 pub struct Release {
     pub version: String,
@@ -50,7 +50,7 @@ pub async fn check() -> Option<Release> {
 pub async fn fetch(url: &str) -> Result<PathBuf, String> {
     let bytes = crate::util::client().get(url).send().await.and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?.bytes().await.map_err(|e| e.to_string())?;
     if cfg!(windows) {
-        let p = std::env::temp_dir().join("trawl-setup.exe");
+        let p = std::env::temp_dir().join("vevila-setup.exe");
         std::fs::write(&p, &bytes).map_err(|e| e.to_string())?;
         return Ok(p);
     }

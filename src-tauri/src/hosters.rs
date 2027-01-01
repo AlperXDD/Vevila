@@ -66,7 +66,7 @@ pub async fn resolve(u: &str) -> Result<String> {
             }
         }
         Some(H::Pixeldrain(id)) => Ok(format!("https://pixeldrain.com/api/file/{id}?download")),
-        Some(H::Datanodes) => bail!("datanodes captcha istiyor. Linki tarayıcıda açın, eklenti indirmeyi Trawlper'a devreder; ya da aynı dosyanın fuckingfast linkini kullanın."),
+        Some(H::Datanodes) => bail!("datanodes captcha istiyor. Linki tarayıcıda açın, eklenti indirmeyi Vevila'ya devreder; ya da aynı dosyanın fuckingfast linkini kullanın."),
         None => Ok(u.to_string()),
     }
 }

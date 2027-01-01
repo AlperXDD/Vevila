@@ -135,7 +135,7 @@ fn flatten(dir: &Path) {
     if items.len() != 1 || !items[0].path().is_dir() {
         return;
     }
-    let tmp = dir.with_extension("trawl-ac");
+    let tmp = dir.with_extension("vevila-ac");
     if std::fs::rename(items[0].path(), &tmp).is_ok() && std::fs::remove_dir(dir).is_ok() {
         let _ = std::fs::rename(&tmp, dir);
     }
@@ -334,7 +334,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn mark_of_web_written() {
-        let p = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join(format!("trawl-motw-{}", std::process::id()));
+        let p = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join(format!("vevila-motw-{}", std::process::id()));
         std::fs::write(&p, b"x").unwrap();
         let ps = p.to_string_lossy().to_string();
         super::mark_of_web(&ps, "https://ornek.test/a.exe", "javascript:alert(1)");
@@ -350,7 +350,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn mark_of_web_written() {
-        let p = std::env::temp_dir().join(format!("trawl-motw-{}.exe", std::process::id()));
+        let p = std::env::temp_dir().join(format!("vevila-motw-{}.exe", std::process::id()));
         std::fs::write(&p, b"x").unwrap();
         let ps = p.to_string_lossy().to_string();
         super::mark_of_web(&ps, "https://ornek.test/a.exe", "javascript:alert(1)");

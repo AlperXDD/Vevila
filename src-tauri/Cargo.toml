@@ -1,15 +1,15 @@
 [package]
-name = "trawl"
+name = "vevila"
 version = "1.2.1"
 edition = "2021"
-description = "Trawlper Download Manager"
+description = "Vevila Download Manager"
 
 [package.metadata.packager]
-product-name = "Trawlper"
-authors = ["Trawlper"]
-identifier = "app.trawl.downloader"
-publisher = "Trawlper"
-description = "Trawlper Download Manager"
+product-name = "Vevila"
+authors = ["Vevila"]
+identifier = "app.vevila.downloader"
+publisher = "Vevila"
+description = "Vevila Download Manager"
 long-description = "Çok bağlantılı indirme yöneticisi, medya ve sayfa tarayıcı"
 category = "Utility"
 before-packaging-command = "cargo build --release"
@@ -28,10 +28,10 @@ languages = ["Turkish", "English"]
 # repoda lisans dosyası yok
 license = "Proprietary"
 assets = [
-    { source = "target/release/trawlper", dest = "/usr/bin/trawlper", mode = "755" },
-    { source = "../extension/*", dest = "/usr/lib/trawl/extension/", mode = "644" },
-    { source = "linux/trawl.desktop", dest = "/usr/share/applications/trawl.desktop", mode = "644" },
-    { source = "icons/128x128.png", dest = "/usr/share/icons/hicolor/128x128/apps/trawl.png", mode = "644" },
+    { source = "target/release/vevila", dest = "/usr/bin/vevila", mode = "755" },
+    { source = "../extension/*", dest = "/usr/lib/vevila/extension/", mode = "644" },
+    { source = "linux/vevila.desktop", dest = "/usr/share/applications/vevila.desktop", mode = "644" },
+    { source = "icons/128x128.png", dest = "/usr/share/icons/hicolor/128x128/apps/vevila.png", mode = "644" },
 ]
 
 [package.metadata.generate-rpm.requires]
@@ -40,11 +40,11 @@ libxkbcommon = "*"
 libglvnd-egl = "*"
 
 [[bin]]
-name = "trawlper"
+name = "vevila"
 path = "src/main.rs"
 
 [lib]
-name = "trawl_lib"
+name = "vevila_lib"
 crate-type = ["rlib"]
 
 [build-dependencies]

@@ -1,8 +1,6 @@
-name: Trawlper Windows Skia
+name: Vevila Windows Skia
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -37,19 +35,19 @@ jobs:
           $tree = cargo tree --locked --no-default-features --features skia -e normal
           if ($LASTEXITCODE -or !($tree -match "i-slint-renderer-skia") -or ($tree -match "i-slint-renderer-femtovg")) { throw "Unexpected renderer" }
           $tree | Select-String 'i-slint-renderer|skia-bindings'
-      - name: Build Trawlper
+      - name: Build Vevila
         working-directory: src-tauri
-        run: cargo build --locked --release --no-default-features --features skia --bin trawlper
+        run: cargo build --locked --release --no-default-features --features skia --bin vevila
       - name: Package
         run: |
           New-Item -ItemType Directory -Path bundle | Out-Null
-          Copy-Item src-tauri/target/release/trawlper.exe bundle/Trawlper.exe
+          Copy-Item src-tauri/target/release/vevila.exe bundle/Vevila.exe
           Copy-Item extension-dist/chrome bundle/extension -Recurse
           Copy-Item src-tauri/ui/fonts/OFL-*.txt bundle
-          Get-FileHash bundle/Trawlper.exe
+          Get-FileHash bundle/Vevila.exe
       - uses: actions/upload-artifact@v7
         with:
-          name: Trawlper-Windows-x64-Skia
+          name: Vevila-Windows-x64-Skia
           path: bundle/
           if-no-files-found: error
           retention-days: 14

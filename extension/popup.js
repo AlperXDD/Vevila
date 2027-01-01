@@ -99,7 +99,7 @@ function describe(it) {
     const mode = controls.querySelector(".mode"), resolution = controls.querySelector(".resolution");
     const btn = controls.querySelector("button");
     if (src.direct) {
-      mode.add(new Option("Trawlper ile", "direct"));
+      mode.add(new Option("Vevila ile", "direct"));
       mode.add(new Option("Tarayıcıya kaydet", "browser"));
       if (!s.ok) mode.value = "browser";
     } else mode.add(new Option("Video ve ses", "video"));
@@ -134,8 +134,8 @@ function describe(it) {
   }
   async function dispatch(message) {
     const r = await chrome.runtime.sendMessage(message).catch(() => null);
-    if (r?.ok) report("Trawlper’a gönderildi.");
-    else report("Gönderilemedi. Trawlper’ı açıp tekrar dene.", true);
+    if (r?.ok) report("Vevila’ya gönderildi.");
+    else report("Gönderilemedi. Vevila’yı açıp tekrar dene.", true);
   }
   $("#page").onclick = () => dispatch({type:"send", tabId:tab.id, url:tab.url, referer:tab.url, title:tab.title});
   $("#grab").onclick = () => dispatch({type:"grab", tabId:tab.id});

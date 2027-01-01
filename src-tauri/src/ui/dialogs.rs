@@ -234,6 +234,13 @@ pub(super) fn wire(w: &MainWindow) {
     });
 
     let f = w.global::<Cfg>();
+    f.on_hsv(|h, s, v| slint::Color::from_hsva(h, s, v, 1.0));
+    f.on_hex(|c| ss(accent::hex(c)));
+    f.on_valid_hex(|s| accent::parse(&s).is_some());
+    f.on_decode(|s| accent::parse(&s).unwrap_or_default());
+    f.on_hue(|c| c.to_hsva().hue);
+    f.on_sat(|c| c.to_hsva().saturation);
+    f.on_val(|c| c.to_hsva().value);
     f.on_set_bool(|k, v| {
         with(|c| set_bool(c, &k, v));
     });
@@ -269,7 +276,7 @@ pub(super) fn wire(w: &MainWindow) {
         with(|c| {
             let m = c.m.clone();
             app::spawn(async move {
-                let Some(f) = rfd::AsyncFileDialog::new().set_file_name("trawlper-liste.txt").add_filter(t("Metin"), &["txt"]).save_file().await else { return };
+                let Some(f) = rfd::AsyncFileDialog::new().set_file_name("vevila-liste.txt").add_filter(t("Metin"), &["txt"]).save_file().await else { return };
                 let r = crate::export_list(&m, f.path().to_string_lossy().to_string(), false);
                 later(move |c| match r {
                     Ok(n) => {
@@ -1114,7 +1121,7 @@ fn fill(c: &mut Ctl) {
     f.set_bitrate_i(idx(&BITRATES, &s.default_bitrate));
     f.set_cookies_i(idx(&COOKIES, &s.cookies_from.as_str()));
     f.set_theme_i(idx(&THEMES, &(if s.theme.is_empty() { "system" } else { s.theme.as_str() })));
-    f.set_accent_i(idx(&ACCENTS, &(if s.accent.is_empty() { "cobalt" } else { s.accent.as_str() })));
+    f.set_accent_i(if accent::parse(&s.accent).is_some() { -1 } else { idx(&ACCENTS, &s.accent.as_str()) });
     f.set_density_i(idx(&DENSITY, &(if s.density.is_empty() { "default" } else { s.density.as_str() })));
     f.set_motion_i(idx(&MOTION, &(if s.motion_mode.is_empty() { "system" } else { s.motion_mode.as_str() })));
     f.set_lang_i(if s.lang == "en" { 1 } else { 0 });
@@ -1283,6 +1290,12 @@ fn valid_time(v: &str) -> bool {
 
 fn set_str(c: &mut Ctl, k: &str, v: String) {
     let v = v.trim().to_string();
+    if k == "accent" {
+        if let Some(color) = accent::parse(&v) {
+            saved(c, |s| s.accent = accent::hex(color));
+        }
+        return;
+    }
     if matches!(k, "alt_start" | "alt_stop" | "schedule_start" | "schedule_stop") && !valid_time(&v) {
         c.toast("error", &t("Saat 14:30 biçiminde olmalı"), "", 4000, vec![]);
         fill(c);
@@ -1302,7 +1315,7 @@ fn set_str(c: &mut Ctl, k: &str, v: String) {
 
 fn autostart(on: bool) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let a = auto_launch::AutoLaunchBuilder::new().set_app_name("Trawl").set_app_path(&exe.to_string_lossy()).set_args(&["--tray"]).build().map_err(|e| e.to_string())?;
+    let a = auto_launch::AutoLaunchBuilder::new().set_app_name("Vevila").set_app_path(&exe.to_string_lossy()).set_args(&["--tray"]).build().map_err(|e| e.to_string())?;
     if on { a.enable() } else { a.disable() }.map_err(|e| e.to_string())
 }
 

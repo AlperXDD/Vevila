@@ -1,159 +1,56 @@
-<p align="center">
-  <img src="art/app-icon.png" width="104" alt="">
-</p>
+<p align="center"><img src="art/app-icon.png" width="78" alt="Vevila"></p>
+<h1 align="center">Vevila</h1>
+<p align="center">Windows ve Linux için dosya ve video indirme yöneticisi</p>
+<p align="center"><a href="#kurulum">Kurulum</a> · <a href="#tarayıcı-eklentisi">Tarayıcı eklentisi</a> · <a href="#geliştirme">Geliştirme</a> · <a href="#projenin-kökeni">Projenin kökeni</a></p>
 
-<h1 align="center">Trawlper</h1>
+![Vevila'da güncel indirmeler ve geçmiş](assets/vevila.png)
 
-<p align="center">
-  A download manager for Windows and Linux.<br>
-  Many connections per file, video from a thousand sites, and a browser extension that catches what plays on the page.
-</p>
+## Projenin kökeni
 
-<p align="center">
-  <a href="https://github.com/saiv0n/trawl/releases/latest"><img src="https://img.shields.io/github/v/release/saiv0n/trawl?style=flat-square&label=release&color=3d6bff" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-24262d?style=flat-square" alt="Windows and Linux">
-  <a href="https://github.com/saiv0n/trawl/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/saiv0n/trawl/ci.yml?style=flat-square&label=ci" alt="CI"></a>
-</p>
+Vevila, [@saiv0n](https://github.com/saiv0n) tarafından geliştirilen [Trawl 1.2.1](https://github.com/saiv0n/trawl/tree/v1.2.1) üzerine kurulu bağımsız bir uyarlamadır. İndirme motoru ve özgün uygulama için **@saiv0n**’a teşekkürler. Vevila sürümünün arayüzü, tarayıcı eklentisi ve kişiselleştirme seçenekleri [@AlperXDD](https://github.com/AlperXDD) tarafından güncellenmiştir.
 
-<p align="center">
-  <a href="https://github.com/saiv0n/trawl/releases/latest">Upstream releases</a>
-  &nbsp;·&nbsp;
-  <a href="#features">Features</a>
-  &nbsp;·&nbsp;
-  <a href="#browser-extension">Extension</a>
-  &nbsp;·&nbsp;
-  <a href="#building-from-source">Build</a>
-</p>
+Bu depo özgün projenin resmî güncelleme kanalı değildir. Özgün kodun yeniden dağıtım koşulları henüz doğrulanmadı.
 
-<br>
+## Vevila’da neler değişti?
 
-<p align="center">
-  <a href="https://github.com/saiv0n/trawl/releases/download/v1.0.0/trawl-demo.mp4">
-    <img src="assets/demo.webp" width="100%" alt="Trawlper adding a video, finishing a download and switching to the dark theme">
-  </a>
-  <br>
-  <sub>Full quality video: <a href="https://github.com/saiv0n/trawl/releases/download/v1.0.0/trawl-demo.mp4">trawl-demo.mp4</a></sub>
-</p>
+- Son 72 saatte tamamlanan dosyalar en üstte yer alır. Daha eski indirmeleri tek tıkla açabilir veya tüm geçmişi **Ctrl+F** ile arayabilirsin.
+- İndirme sırası ve tamamlanan dosyalar aynı sade listeyi kullanır. Ayrıntılarda bağlantının veya konumun üzerinde durarak tam adresi görebilirsin.
+- Pencerenin üst çubuğundan yan menüyü gizleyebilir, önceki görünüme dönebilir ve ayarları açabilirsin.
+- **Ayarlar → Görünüm** altında renk paletinden seçim yapabilir veya HEX kodu girebilirsin. Hareketleri azaltmak için gelişmiş seçeneklerdeki animasyon ayarını kullan.
+- Arayüz Google Sans Flex, bağlantı ve dosya yolları Google Sans Code kullanır.
 
-<br>
+![Örnek kayıtlarla Vevila arayüz turu](assets/vevila-demo.gif)
 
-## Install
+[14 saniyelik arayüz turunu MP4 olarak indir](assets/vevila-demo.mp4)
 
-| Platform | File |
-|---|---|
-| Windows 10 and 11 | `Trawlper_x.y.z_x64-setup.exe` |
-| Ubuntu, Debian, Mint | `Trawlper_x.y.z_amd64.deb` |
-| Fedora, openSUSE | `Trawlper-x.y.z-1.x86_64.rpm` |
-| Any other distro | `Trawlper_x.y.z_amd64.AppImage` |
+## Kurulum
 
-Build Trawlper locally using the instructions below. Upstream releases distribute the original Trawl. The installer has no code signing certificate yet, so Windows SmartScreen asks once before it runs.
+Windows paketini bir klasöre çıkar. Önceki sürümü sistem tepsisinden kapat ve **Vevila.exe** dosyasını çalıştır. Tarayıcı bağlantısının çalışması için uygulamayı kullanacağın klasörden aç.
 
-On first start Trawlper sets up yt-dlp, ffmpeg and deno by itself. If they are already on your PATH it uses those.
+Yeni indirmeler varsayılan olarak `Downloads/Vevila` klasörüne kaydedilir. Önceden indirdiğin dosyalar mevcut yerlerinde kalır. Windows ayarları `%APPDATA%\Vevila`, Linux ayarları `$XDG_DATA_HOME/Vevila` veya `~/.local/share/Vevila` altında tutulur. Taşınabilir kullanım için ilk açılıştan önce uygulamanın yanına uzantısız, boş bir `portable` dosyası koy.
 
-## Features
+## Tarayıcı eklentisi
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/shot-dark.webp">
-  <img src="assets/shot-light.webp" width="100%" alt="Download list with the detail panel open">
-</picture>
+1. Chrome’da `chrome://extensions` veya Edge’de `edge://extensions` sayfasını aç.
+2. Geliştirici modunu aç. **Paketlenmemiş öğe yükle** ile paketin içindeki `extension` klasörünü seç. Eski eklentiyi kullanıyorsan güncel sürümü yeniden yükle.
+3. Video sayfasını yenile ve videoyu oynat. Eklentiyi açıp algılanan kaynaklardan birini seç veya bağlantıyı elle gir.
+4. Video ya da ses seçeneğini ve kaliteyi belirle. Uygun doğrudan bağlantılarda tarayıcıya kaydetme seçeneğini de kullanabilirsin.
 
-### Downloads
+Manuel indirmede süre sınırı veya abonelik yoktur. DRM korumalı içerikler desteklenmez. Yalnızca indirme iznin olan içerikleri kullan.
 
-- 1 to 32 connections per file. A connection that finishes early splits the largest piece left and takes half of it
-- Piece state is written to disk every 3 seconds, so downloads continue after a crash, a reboot or a dropped network
-- Queue with a limit on parallel downloads, a global speed limit and a separate limit for set hours
-- Per-download speed limit and a connection cap per server
-- Scheduler with day selection, HTTP and SOCKS5 proxy
-- Batch add with patterns like `photo[001-120].jpg`, list export and import
-- Folder rules by extension or site, and per-site username and password
+## Geliştirme
 
-### Video and audio
+Rust stable ve Node.js kullanılır. Linux’ta Fontconfig ve xkbcommon geliştirme paketleri gerekir.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/shot-add-dark.webp">
-  <img src="assets/shot-add-light.webp" width="100%" alt="Download options dialog with quality choices">
-</picture>
-
-- YouTube, Vimeo, TikTok, Instagram, X, Twitch and every other site yt-dlp supports
-- Quality up to 8K and HDR, MP4, MKV or WebM, or audio only as MP3, M4A, OPUS, FLAC or WAV
-- Embedded subtitles and chapters, SponsorBlock, whole playlists
-- Uses your browser's cookies for age-restricted and members-only videos
-- yt-dlp updates itself daily. If a new version won't start, the old one comes back
-
-### After a download
-
-- MD5, SHA-1 or SHA-256 check. If the server has a `file.sha256` next to the file, it's compared automatically
-- Optional virus scan, archive extraction, opening the file or running your own command
-- The file is tagged with its source URL, the same way browsers do it
-- Sleep, hibernate, shut down or quit when everything is done
-
-### Around the app
-
-- Page grabber that finds video, audio, images, documents and stream URLs hidden in scripts, and can follow links a level or two deep
-- Clipboard watching, drag and drop, tray icon, notifications, start on login
-- Light and dark themes with three accent colors, English and Turkish
-
-## Browser extension
-
-The extension catches media as it plays, including HLS and DASH streams, takes over browser downloads, adds a context menu entry and puts a download button on YouTube. Shift-click grabs the video right away, Alt-click grabs the audio.
-
-It talks to the app through native messaging and a local server on `127.0.0.1:47321` that only answers the extension. Trawlper registers itself for Chrome, Chromium, Edge, Brave and Vivaldi on every start, and on Linux also for Firefox, LibreWolf, Waterfox, Floorp and Zen.
-
-Chrome and other Chromium browsers: open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the `extension` folder.
-
-Firefox and LibreWolf: run `npm run ext:build` and install `extension-dist/trawlper-firefox-*.zip`. LibreWolf keeps it after turning off `xpinstall.signatures.required` in `about:config`. Regular Firefox only takes unsigned extensions as temporary add-ons from `about:debugging`. Flatpak builds of these browsers can't reach the app from their sandbox.
-
-## Windows and Linux
-
-| | Windows | Linux |
-|---|---|---|
-| Data | `%APPDATA%\Trawl` | `~/.local/share/Trawl` |
-| Cookies and passwords | encrypted with DPAPI | in a folder only your user can read |
-| Virus scan | Windows Defender | ClamAV |
-| Archives | built-in `tar.exe` | `tar`, `7z` or `unzip` |
-| Source tag on files | `Zone.Identifier` | `user.xdg.origin.url` |
-| yt-dlp | the one on PATH if there is one | its own copy, distro packages fall behind fast |
-
-On Windows, an empty file named `portable` next to the exe keeps settings, the list and components in a `data` folder beside it.
-
-## Building from source
-
-You need stable Rust. The UI is drawn with Slint, no webview.
-
-```bash
-cd src-tauri
-cargo run
+```sh
+cargo build --locked --manifest-path src-tauri/Cargo.toml --bin vevila
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+node --test scripts/manual.test.mjs
+npm run ext:build
 ```
 
-On Linux you also need the fontconfig headers (`sudo apt install libfontconfig1-dev` on Ubuntu and Debian).
+Windows debug çıktısı `src-tauri/target/debug/vevila.exe` dosyasıdır. Skia derlemesi için GitHub Actions üzerinden **Vevila Windows Skia** iş akışı elle çalıştırılır.
 
-Packages are made with cargo-packager, rpm with cargo-generate-rpm:
+### Bileşenler
 
-```bash
-cargo install cargo-packager cargo-generate-rpm
-cargo packager --release -f nsis           # Windows
-cargo packager --release -f deb,appimage   # Linux
-cargo generate-rpm
-```
-
-Pushing a `v*` tag builds every package in CI and drafts a release with them.
-
-## Layout
-
-| Path | |
-|---|---|
-| `src-tauri/src/http.rs` | multi-connection HTTP downloads |
-| `src-tauri/src/media.rs` | yt-dlp |
-| `src-tauri/src/scrape.rs` | page grabber |
-| `src-tauri/src/manager.rs` | queue and saved state |
-| `src-tauri/src/post.rs` | checks and actions after a download |
-| `src-tauri/src/tools.rs` | component installer |
-| `src-tauri/src/bridge.rs` | local server for the extension |
-| `src-tauri/src/native.rs` | native messaging host |
-| `src-tauri/ui/` | UI, Slint |
-| `src-tauri/src/ui/` | UI logic |
-| `extension/` | browser extension |
-
-## Notes
-
-yt-dlp is Unlicense and ffmpeg is the LGPL build, run as a separate program. Downloading from some sites may go against their terms of service, so check before you do.
+Arayüz [Slint](https://slint.dev/), medya işlemleri [yt-dlp](https://github.com/yt-dlp/yt-dlp) ve [FFmpeg](https://ffmpeg.org/) kullanır. [Google Sans Flex](src-tauri/ui/fonts/OFL-GoogleSansFlex.txt) ve [Google Sans Code](src-tauri/ui/fonts/OFL-GoogleSansCode.txt) SIL Open Font License kapsamındadır.

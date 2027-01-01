@@ -6,10 +6,10 @@ use std::io::{Read, Write};
 use std::process::Stdio;
 use std::time::Duration;
 
-pub const HOST: &str = "com.trawl.bridge";
+pub const HOST: &str = "com.vevila.bridge";
 /// paketlenmemiş eklentinin sabit kimliği (manifest "key"), mağaza kimlikleri çıkınca buraya
 pub const CHROME_IDS: &[&str] = &["elnkcfkeoeihikkacnjfadeppelgghjl"];
-pub const GECKO_ID: &str = "trawl@trawl.app";
+pub const GECKO_ID: &str = "vevila@vevila.app";
 const PATHS: &[&str] = &["/ping", "/add", "/grab", "/jobs", "/refresh-result", "/probe-stream", "/site", "/show"];
 
 /// native host olarak açıldıysak köprüye gidecek Origin
@@ -19,7 +19,7 @@ pub fn host_origin() -> Option<String> {
         let id = o.trim_start_matches("chrome-extension://").trim_end_matches('/');
         return CHROME_IDS.contains(&id).then(|| format!("chrome-extension://{id}"));
     }
-    args.iter().any(|a| a == GECKO_ID).then(|| "moz-extension://trawl".to_string())
+    args.iter().any(|a| a == GECKO_ID).then(|| "moz-extension://vevila".to_string())
 }
 
 fn http() -> reqwest::Client {
@@ -83,11 +83,11 @@ pub async fn handle(origin: &str, msg: &Value) -> Value {
             }
         }
         if !up {
-            return json!({"ok": false, "running": false, "error": "Trawlper açılamadı"});
+            return json!({"ok": false, "running": false, "error": "Vevila açılamadı"});
         }
     }
     let u = format!("http://127.0.0.1:{}{path}", crate::bridge::PORT);
-    let rb = if path == "/ping" { c.get(u).header("X-Trawl", "1") } else { c.post(u).json(&msg["body"]) };
+    let rb = if path == "/ping" { c.get(u).header("X-Vevila", "1") } else { c.post(u).json(&msg["body"]) };
     match rb.header("Origin", origin).send().await {
         Ok(r) => {
             let st = r.status().as_u16();
@@ -140,7 +140,7 @@ fn reg_default(subkey: &str, value: &str) -> bool {
 }
 
 fn manifests(exe: &str) -> (Value, Value) {
-    let base = json!({"name": HOST, "description": "Trawlper indirme yöneticisi köprüsü", "path": exe, "type": "stdio"});
+    let base = json!({"name": HOST, "description": "Vevila indirme yöneticisi köprüsü", "path": exe, "type": "stdio"});
     let mut chrome = base.clone();
     chrome["allowed_origins"] = json!(CHROME_IDS.iter().map(|i| format!("chrome-extension://{i}/")).collect::<Vec<_>>());
     let mut ff = base;
@@ -197,10 +197,10 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn registry_default_value_roundtrip() {
-        let key = r"Software\TrawlTest\NativeMessagingHosts\com.trawl.bridge";
+        let key = r"Software\VevilaTest\NativeMessagingHosts\com.vevila.bridge";
         assert!(super::reg_default(key, r"C:\Yol\native-chromium.json"));
         let out = std::process::Command::new("reg").args(["query", &format!(r"HKCU\{key}"), "/ve"]).output().unwrap();
-        let _ = std::process::Command::new("reg").args(["delete", r"HKCU\Software\TrawlTest", "/f"]).output();
+        let _ = std::process::Command::new("reg").args(["delete", r"HKCU\Software\VevilaTest", "/f"]).output();
         assert!(String::from_utf8_lossy(&out.stdout).contains(r"C:\Yol\native-chromium.json"));
     }
 

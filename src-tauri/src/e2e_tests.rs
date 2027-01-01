@@ -57,7 +57,7 @@ async fn serve(srv: Srv) -> String {
 }
 
 fn tmp(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("trawl-e2e-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("vevila-e2e-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -82,7 +82,7 @@ async fn changed_file_is_not_spliced() {
     let base = serve(Srv { data: data(size as usize), etag: "\"v2\"".into() }).await;
     let dir = tmp("changed");
     let path = dir.join("f.bin");
-    std::fs::File::create(format!("{}.trawl", path.display())).unwrap().set_len(size).unwrap();
+    std::fs::File::create(format!("{}.vevila", path.display())).unwrap().set_len(size).unwrap();
     // v1 iken 1000 bayt inmiş gibi
     let t = Arc::new(Task::new(TaskData {
         url: format!("{base}/f.bin"),

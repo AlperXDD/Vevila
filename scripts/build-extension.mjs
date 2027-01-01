@@ -15,7 +15,7 @@ const targets = {
     const f = structuredClone(m);
     delete f.key; // chromium'a özel, firefox'ta kimlik gecko.id'den
     f.background = { scripts: ["background.js"] }; // firefox MV3'te service worker yok, olay sayfası
-    f.browser_specific_settings = { gecko: { id: "trawl@trawl.app", strict_min_version: "128.0" } }; // MAIN world içerik betiği 128'de geldi
+    f.browser_specific_settings = { gecko: { id: "vevila@vevila.app", strict_min_version: "128.0" } }; // MAIN world içerik betiği 128'de geldi
     return f;
   },
 };
@@ -26,7 +26,7 @@ for (const [name, fix] of Object.entries(targets)) {
   mkdirSync(dir, { recursive: true });
   cpSync(src, dir, { recursive: true, filter: (p) => !p.endsWith("manifest.json") });
   writeFileSync(join(dir, "manifest.json"), JSON.stringify(fix(manifest), null, 2) + "\n");
-  const zip = join(out, `trawlper-${name}-${manifest.version}.zip`);
+  const zip = join(out, `vevila-${name}-${manifest.version}.zip`);
   if (process.platform === "win32") execFileSync("powershell", ["-NoProfile", "-Command", `Compress-Archive -Path '${dir}\\*' -DestinationPath '${zip}' -Force`], { stdio: "inherit" });
   else {
     rmSync(zip, { force: true });

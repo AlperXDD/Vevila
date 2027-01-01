@@ -473,7 +473,7 @@ pub const DEFAULT_EXTS: &str = "zip rar 7z tar gz tgz bz2 xz zst cab iso img bin
 
 impl Default for Settings {
     fn default() -> Self {
-        let folder = dirs_download().join("Trawlper").to_string_lossy().to_string();
+        let folder = dirs_download().join("Vevila").to_string_lossy().to_string();
         Self {
             folder,
             connections: 8,

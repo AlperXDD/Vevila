@@ -1,7 +1,7 @@
-import "fonts/PlusJakartaSans-Regular.ttf";
-import "fonts/PlusJakartaSans-Medium.ttf";
-import "fonts/PlusJakartaSans-SemiBold.ttf";
-import "fonts/JetBrainsMono-Regular.ttf";
+import "fonts/GoogleSansFlex-Regular.ttf";
+import "fonts/GoogleSansFlex-Medium.ttf";
+import "fonts/GoogleSansFlex-SemiBold.ttf";
+import "fonts/GoogleSansCode-Regular.ttf";
 import { ScrollView, ListView } from "std-widgets.slint";
 import { Theme, Ico, Btn, IconBtn, Spinner, Field, Progress, Seg3, Check, Badge, Sheet, Link, Tip } from "widgets.slint";
 import { AddDialog, Add } from "add.slint";
@@ -11,6 +11,7 @@ import { ExtDialog, Ext } from "ext.slint";
 export { Theme, Add, Grab, Cfg, Ext }
 
 export struct TaskItem {
+    archive-header: bool,
     id: string,
     name: string,
     tip: string,
@@ -82,7 +83,12 @@ export global S {
     in-out property <string> filter: "all";
     in-out property <[int]> counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     in-out property <string> title;
+    in-out property <bool> can-back;
+    in-out property <bool> can-forward;
     in-out property <int> shown;
+    in-out property <int> recent-count;
+    in-out property <int> older-count;
+    in-out property <bool> older-open;
     in-out property <bool> has-tasks;
     in-out property <string> query;
     in-out property <string> omni;
@@ -152,6 +158,7 @@ component NavBtn inherits Rectangle {
     height: 30px;
     border-radius: Theme.r1;
     background: on ? Theme.surface : ta.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fast; easing: ease-out; }
     border-width: on ? 1px : 0;
     border-color: Theme.border-subtle;
     HorizontalLayout {
@@ -222,6 +229,25 @@ component Cols {
     out property <bool> narrower: w < 820px;
 }
 
+component OlderHeader inherits Rectangle {
+    background: toggle.has-hover ? Theme.hover : Theme.bg-sunken;
+    accessible-role: button;
+    accessible-label: @tr("Daha eski indirmeler");
+    accessible-action-default => { Api.act("toggle-older", ""); }
+    Rectangle { y: 0; height: 1px; background: Theme.border; }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 18px;
+        spacing: 10px;
+        cross-axis-alignment: center;
+        Ico { n: "caret"; size: 14px; colorize: Theme.text-2; transform-rotation: S.older-open ? 0deg : -90deg; }
+        Text { text: @tr("Daha eski indirmeler"); color: Theme.text; font-weight: 600; font-size: 13px; }
+        Text { text: S.older-count; color: Theme.text-2; horizontal-stretch: 1; font-size: 13px; }
+        Text { text: S.older-open ? @tr("Gizle") : @tr("Göster"); color: Theme.accent-text; font-size: 13px; }
+    }
+    toggle := TouchArea { mouse-cursor: pointer; clicked => { Api.act("toggle-older", ""); } }
+}
+
 component TaskRowView inherits Rectangle {
     in property <TaskItem> t;
     in property <length> w;
@@ -229,7 +255,7 @@ component TaskRowView inherits Rectangle {
     cols := Cols { w: root.w; }
     height: S.row-h * 1px;
     background: t.sel ? Theme.selected : root.row-hot ? Theme.hover : t.settle ? Theme.ok-soft : t.arrive ? Theme.accent-soft : transparent;
-    animate background { duration: t.settle || t.arrive ? 800ms : 0ms; easing: ease-out; }
+    animate background { duration: Theme.motion == 0 && (t.settle || t.arrive) ? 440ms : Theme.fast; easing: ease-out; }
     ta := TouchArea {
         pointer-event(e) => {
             if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
@@ -254,15 +280,8 @@ component TaskRowView inherits Rectangle {
             min-width: 0;
             alignment: center;
             Text { text: root.t.name; color: Theme.text; font-weight: 400; overflow: elide; }
-            if !S.compact: HorizontalLayout {
-                spacing: 0;
-                if !cols.narrower || root.t.meta-err: Text { text: root.t.meta; color: root.t.meta-err ? Theme.error : Theme.text-3; font-size: 12px; overflow: elide; horizontal-stretch: 1; }
-                if cols.narrow && root.t.lv-size != "": Text { text: (cols.narrower ? "" : " · ") + root.t.lv-size; color: Theme.text-2; font-size: 12px; }
-                if cols.narrower && root.t.lv-speed != "": Text { text: " · " + root.t.lv-speed; color: Theme.text-2; font-size: 12px; }
-                if cols.narrower: Rectangle { horizontal-stretch: 1; }
-            }
         }
-        HorizontalLayout {
+        if !root.t.is-done: HorizontalLayout {
             width: cols.c-st;
             spacing: 6px;
             property <color> c: root.t.st-kind == 1 ? Theme.accent : root.t.st-kind == 2 ? Theme.ok : root.t.st-kind == 3 ? Theme.error : root.t.st-kind == 4 ? Theme.warn : Theme.text-3;
@@ -276,7 +295,7 @@ component TaskRowView inherits Rectangle {
             }
             Text { text: root.t.st-text; color: root.t.st-kind == 3 ? Theme.error : root.t.st-kind == 1 ? Theme.text : Theme.text-2; font-size: 13px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
         }
-        HorizontalLayout {
+        if root.t.st-kind == 1: HorizontalLayout {
             width: cols.c-pr;
             spacing: 10px;
             if root.t.is-done && !root.t.settle: Text { text: root.t.ago; color: Theme.text-3; vertical-alignment: center; font-size: 13px; }
@@ -291,15 +310,6 @@ component TaskRowView inherits Rectangle {
             }
             if !root.t.is-done: Text { text: root.t.pct-text; width: 34px; color: Theme.text-2; font-size: 12px; horizontal-alignment: right; vertical-alignment: center; }
         }
-        if cols.c-sz > 0: HorizontalLayout {
-            width: cols.c-sz;
-            alignment: end;
-            Text { text: root.t.size-a; color: Theme.text-2; font-size: 13px; vertical-alignment: center; }
-            Text { text: " " + root.t.size-u; color: Theme.text-3; font-size: 13px; vertical-alignment: center; }
-            Text { text: root.t.size-rest; color: Theme.text-3; font-size: 13px; vertical-alignment: center; }
-        }
-        if cols.c-sp > 0: Text { width: cols.c-sp; text: root.t.speed; color: Theme.text; font-size: 13px; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
-        if cols.c-eta > 0: Text { width: cols.c-eta; text: root.t.eta; color: Theme.text-2; font-size: 13px; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
         HorizontalLayout {
             width: cols.c-act;
             alignment: end;
@@ -335,16 +345,35 @@ component CopyLine inherits VerticalLayout {
     spacing: 4px;
     Text { text: root.label; color: Theme.text-3; font-size: 12px; font-weight: 500; }
     Rectangle {
-        height: 32px;
+        height: hover-zone.has-hover ? max(32px, full.preferred-height + 16px) : 32px;
         border-radius: Theme.r2;
         background: Theme.surface-2;
         border-width: 1px;
-        border-color: Theme.border-subtle;
+        border-color: hover-zone.has-hover ? Theme.accent : Theme.border-subtle;
+        animate border-color { duration: Theme.fast; }
+        clip: true;
+        full := Text {
+            x: 10px;
+            width: max(1px, parent.width - 46px);
+            text: root.value;
+            color: Theme.text;
+            font-family: Theme.mono;
+            font-size: 13px;
+            wrap: char-wrap;
+            y: 8px;
+            visible: hover-zone.has-hover;
+        }
         HorizontalLayout {
             padding-left: 10px;
             padding-right: 2px;
             spacing: 4px;
-            Text { text: root.value; color: Theme.text-2; font-family: Theme.mono; font-size: 12px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                clip: true;
+                Text { x: 0px; y: 0px; width: parent.width; height: parent.height; visible: !hover-zone.has-hover; text: root.value; color: Theme.text-2; font-family: Theme.mono; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                hover-zone := TouchArea { }
+            }
             IconBtn { icon: root.icon; size: 14px; tip: root.tip; cross-axis-self-alignment: center; clicked => { Api.act(root.act, root.value); } }
         }
     }
@@ -447,20 +476,6 @@ component DetailPanel inherits Rectangle {
                 if root.d.page != "": CopyLine { label: @tr("Kaynak sayfa"); value: root.d.page; icon: "external"; act: "open-page"; tip: @tr("Sayfayı aç"); }
                 CopyLine { label: @tr("Konum"); value: root.d.loc; icon: "folder"; act: "reveal-sel"; tip: @tr("Klasörde göster"); }
             }
-        }
-        if root.d.done && root.d.has-path: VerticalLayout {
-            padding: 12px;
-            padding-left: 16px;
-            padding-right: 16px;
-            spacing: 6px;
-            Rectangle { height: 1px; background: Theme.border; }
-            Text { text: @tr("Sağlama"); color: Theme.text-2; font-size: 12px; font-weight: 500; }
-            HorizontalLayout {
-                spacing: 6px;
-                sumf := Field { height: 28px; mono: true; font-size: 12px; placeholder: @tr("MD5, SHA-1 ya da SHA-256 yapıştırın"); text <=> S.sum; accepted(v) => { Api.verify(v); } }
-                Btn { text: @tr("Doğrula"); small: true; busy: S.sum-busy; enabled: S.sum != ""; clicked => { Api.verify(S.sum); } }
-            }
-            if S.sum-res != "": Text { text: S.sum-res; color: S.sum-ok ? Theme.ok : Theme.error; font-size: 12px; wrap: word-wrap; }
         }
         VerticalLayout {
             padding: 12px;
@@ -575,7 +590,10 @@ component Toast inherits Rectangle {
 }
 
 export component MainWindow inherits Window {
-    title: "Trawlper";
+    title: "Vevila";
+    no-frame: true;
+    resize-border-width: 5px;
+    property <bool> sidebar-visible: true;
     icon: @image-url("../icons/128x128.png");
     preferred-width: 1320px;
     preferred-height: 840px;
@@ -607,16 +625,73 @@ export component MainWindow inherits Window {
         else if (i + 1) * S.row-h * 1px > -list.content-y + list.visible-height { list.content-y = -((i + 1) * S.row-h * 1px - list.visible-height); }
     }
 
-    cols := Cols { w: root.width - 220px - (S.detail-open && S.has-detail ? 341px : 0px) - 14px; }
+    cols := Cols { w: root.width - (root.sidebar-visible ? 220px : 0px) - (S.detail-open && S.has-detail ? 341px : 0px) - 14px; }
     fs := FocusScope {
         key-pressed(e) => {
             if Api.key(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt) { return accept; }
             return reject;
         }
         VerticalLayout {
+            Rectangle {
+                height: 46px;
+                background: Theme.bg-sunken;
+                WindowMoveArea {
+                    TouchArea { double-clicked => { Api.act("maximize", ""); } }
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 6px;
+                        cross-axis-alignment: center;
+                        spacing: 4px;
+                        Image { source: @image-url("../icons/128x128.png"); width: 28px; height: 28px; }
+                        Text { text: "Vevila"; font-weight: 600; font-size: 15px; color: Theme.text; width: 70px; vertical-alignment: center; }
+                        IconBtn { icon: "panel"; tip: @tr("Sol menü"); clicked => { root.sidebar-visible = !root.sidebar-visible; } }
+                        IconBtn { icon: "back"; enabled: S.can-back; tip: @tr("Geri"); clicked => { Api.act("nav-back", ""); } }
+                        IconBtn { icon: "forward"; enabled: S.can-forward; tip: @tr("İleri"); clicked => { Api.act("nav-forward", ""); } }
+                        Rectangle { horizontal-stretch: 1; }
+                        Rectangle {
+                            width: min(440px, root.width * 0.35);
+                            height: 30px;
+                            border-radius: 8px;
+                            background: Theme.surface;
+                            border-width: 1px;
+                            border-color: search.has-focus ? Theme.focus : Theme.border;
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 10px;
+                                cross-axis-alignment: center;
+                                Ico { n: "search"; size: 14px; colorize: Theme.text-3; }
+                                search := Field {
+                                    height: 28px;
+                                    border-width: 0;
+                                    background: transparent;
+                                    horizontal-stretch: 1;
+                                    placeholder: @tr("İndirmelerde ara");
+                                    text <=> S.query;
+                                    edited(v) => { Api.set-query(v); }
+                                }
+                                if S.query == "": Text { text: "Ctrl F"; color: Theme.text-3; font-size: 12px; vertical-alignment: center; }
+                                if S.query != "": IconBtn { icon: "x"; tip: @tr("Aramayı temizle"); clicked => { S.query = ""; Api.set-query(""); } }
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        IconBtn { icon: "gear"; tip: @tr("Ayarlar"); clicked => { Api.act("open", "settings"); } }
+                        IconBtn { icon: "panel"; on: S.detail-open; tip: @tr("Ayrıntılar (Enter)"); clicked => { S.detail-open = !S.detail-open; } }
+                        Rectangle { width: 1px; height: 16px; background: Theme.border; }
+                        IconBtn { width: 39px; height: 34px; icon: "minimize"; tip: @tr("Küçült"); clicked => { Api.act("minimize", ""); } }
+                        IconBtn { width: 39px; height: 34px; icon: "maximize"; tip: @tr("Büyüt veya geri yükle"); clicked => { Api.act("maximize", ""); } }
+                        IconBtn { width: 39px; height: 34px; icon: "x"; tip: @tr("Kapat"); clicked => { root.close(); } }
+                    }
+                }
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border-subtle; }
+            }
             HorizontalLayout {
                 vertical-stretch: 1;
-                Sidebar { }
+                Rectangle {
+                    width: root.sidebar-visible ? 220px : 0px;
+                    animate width { duration: Theme.mid; easing: ease-out; }
+                    clip: true;
+                    Sidebar { x: parent.width - 220px; height: parent.height; }
+                }
                 VerticalLayout {
                     horizontal-stretch: 1;
                     // araç çubuğu
@@ -652,14 +727,7 @@ export component MainWindow inherits Window {
                             }
                         }
                         Btn { height: 36px; text: @tr("İndir"); icon: "down"; kind: "primary"; enabled: S.omni != ""; clicked => { Api.omni(S.omni); } }
-                        search := Field {
-                            height: 36px;
-                            width: 220px;
-                            placeholder: @tr("İndirmelerde ara") + "   Ctrl F";
-                            text <=> S.query;
-                            edited(v) => { Api.set-query(v); }
-                        }
-                        IconBtn { width: 36px; height: 36px; icon: "panel"; size: 16px; on: S.detail-open; tip: @tr("Ayrıntılar (Enter)"); clicked => { S.detail-open = !S.detail-open; } }
+
                     }
                     if S.missing-tools: Rectangle {
                         height: 44px;
@@ -709,31 +777,24 @@ export component MainWindow inherits Window {
                         vertical-stretch: 1;
                         VerticalLayout {
                             horizontal-stretch: 1;
-                            if S.has-tasks: Rectangle {
-                                height: 30px;
-                                HorizontalLayout {
-                                    x: 0;
-                                    width: parent.width;
-                                    padding-left: 14px;
-                                    padding-right: 8px;
-                                    spacing: 12px;
-                                    Rectangle { width: 16px; }
-                                    Text { text: @tr("Ad"); color: Theme.text-3; font-size: 12px; font-weight: 500; vertical-alignment: center; horizontal-stretch: 1; }
-                                    Text { width: cols.c-st; text: @tr("Durum"); color: Theme.text-3; font-size: 12px; font-weight: 500; vertical-alignment: center; }
-                                    Text { width: cols.c-pr; text: @tr("İlerleme"); color: Theme.text-3; font-size: 12px; font-weight: 500; vertical-alignment: center; }
-                                    if cols.c-sz > 0: Text { width: cols.c-sz; text: @tr("Boyut"); color: Theme.text-3; font-size: 12px; font-weight: 500; vertical-alignment: center; horizontal-alignment: right; }
-                                    if cols.c-sp > 0: Text { width: cols.c-sp; text: @tr("Hız"); color: Theme.text-3; font-size: 12px; font-weight: 500; vertical-alignment: center; horizontal-alignment: right; }
-                                    if cols.c-eta > 0: Text { width: cols.c-eta; text: @tr("Kalan"); color: Theme.text-3; font-size: 12px; font-weight: 500; vertical-alignment: center; horizontal-alignment: right; }
-                                    Rectangle { width: cols.c-act; }
-                                }
-                                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border-subtle; }
+                            if S.filter == "all" && S.has-tasks && S.query == "": HorizontalLayout {
+                                padding-left: 16px;
+                                spacing: 8px;
+                                height: 34px;
+                                Text { text: @tr("Güncel"); color: Theme.text; font-weight: 600; font-size: 13px; vertical-alignment: center; }
+                                Text { text: S.recent-count; color: Theme.accent-text; vertical-alignment: center; font-size: 13px; }
+                                Text { text: @tr("Son 3 gün"); color: Theme.text-3; vertical-alignment: center; font-size: 12px; horizontal-stretch: 1; }
                             }
                             Rectangle {
                                 vertical-stretch: 1;
                                 TouchArea { clicked => { Api.act("bulk", "clear"); fs.focus(); } }
                                 list := ListView {
                                     visible: S.rows.length > 0;
-                                    for t in S.rows: TaskRowView { t: t; w: cols.w; }
+                                    for t in S.rows: Rectangle {
+                                        height: S.row-h * 1px;
+                                        if !t.archive-header: TaskRowView { t: t; w: cols.w; }
+                                        if t.archive-header: OlderHeader {}
+                                    }
                                 }
                                 if S.rows.length == 0: VerticalLayout {
                                     alignment: center;
@@ -777,7 +838,12 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
-                        if S.detail-open && S.has-detail: DetailPanel { }
+                        Rectangle {
+                            clip: true;
+                            width: S.detail-open && S.has-detail ? 340px : 0px;
+                            animate width { duration: Theme.mid; easing: ease-out; }
+                            if S.has-detail: DetailPanel { x: 0px; height: parent.height; }
+                        }
                     }
                 }
             }
@@ -908,12 +974,12 @@ export component MainWindow inherits Window {
 
 export component Tray inherits SystemTrayIcon {
     icon: @image-url("../icons/128x128.png");
-    tooltip: "Trawlper";
-    title: "Trawlper";
+    tooltip: "Vevila";
+    title: "Vevila";
     callback act(string);
     clicked => { root.act("show"); }
     Menu {
-        MenuItem { title: @tr("Trawlper'ı aç"); activated => { root.act("show"); } }
+        MenuItem { title: @tr("Vevila'yı aç"); activated => { root.act("show"); } }
         MenuSeparator { }
         MenuItem { title: @tr("Hepsini duraklat"); activated => { root.act("pause-all"); } }
         MenuItem { title: @tr("Hepsini sürdür"); activated => { root.act("resume-all"); } }

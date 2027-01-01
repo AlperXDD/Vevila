@@ -49,7 +49,7 @@ impl App {
 
 pub fn rt() -> &'static tokio::runtime::Runtime {
     static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
-    RT.get_or_init(|| tokio::runtime::Builder::new_multi_thread().enable_all().thread_name("trawl").build().expect("tokio"))
+    RT.get_or_init(|| tokio::runtime::Builder::new_multi_thread().enable_all().thread_name("vevila").build().expect("tokio"))
 }
 
 pub fn spawn<F: std::future::Future<Output = ()> + Send + 'static>(f: F) {
@@ -65,7 +65,7 @@ pub fn notify(title: &str, body: &str) {
     // dbus ve winrt çağrıları bekletebiliyor, arayüzü tutmasın
     std::thread::spawn(move || {
         let mut n = notify_rust::Notification::new();
-        n.summary(&t).body(&b).appname("Trawlper");
+        n.summary(&t).body(&b).appname("Vevila");
         #[cfg(windows)]
         n.app_id(crate::APP_ID);
         let _ = n.show();

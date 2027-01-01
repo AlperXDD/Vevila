@@ -8,7 +8,7 @@ const KEEP_HDR = /^(user-agent|referer|origin|cookie|authorization|accept-langua
 const TYPES = ["media", "xmlhttprequest", "other", "object", "main_frame", "sub_frame"];
 let lastPoll = 0;
 let alive = { ok: false, at: 0, intercept: true, min_kb: 512, exts: [], skip: [], ask_mb: 0, known: false };
-const NATIVE = "com.trawl.bridge";
+const NATIVE = "com.vevila.bridge";
 const UA = navigator.userAgent;
 const BROWSER = /Firefox\//.test(UA) ? "firefox" : /Edg\//.test(UA) ? "edge" : /OPR\//.test(UA) ? "opera" : /Vivaldi/.test(UA) ? "vivaldi" : navigator.brave ? "brave" : "chrome";
 const VERSION = chrome.runtime.getManifest().version;
@@ -18,14 +18,14 @@ const cfgReady = chrome.storage.local.get("cfg").then((s) => { if (s.cfg && !ali
 
 function adopt(j) {
   const cfg = { intercept: j.intercept, min_kb: j.min_kb ?? 512, proto: j.proto || 1, exts: j.exts || [], skip: j.skip || [], ask_mb: j.ask_mb || 0 };
-  alive = { ...cfg, ok: (j.app === "Trawlper" || j.app === "Trawl"), at: Date.now(), known: true };
+  alive = { ...cfg, ok: j.app === "Vevila", at: Date.now(), known: true };
   chrome.storage.local.set({ cfg }).catch(() => {});
 }
 
 async function ping(force = false) {
   if (!force && Date.now() - alive.at < 4000) return alive.ok;
   try {
-    const r = await fetch(`${APP}/ping?v=${VERSION}&b=${BROWSER}`, { cache: "no-store", headers: { "X-Trawl": "1" } });
+    const r = await fetch(`${APP}/ping?v=${VERSION}&b=${BROWSER}`, { cache: "no-store", headers: { "X-Vevila": "1" } });
     adopt(await r.json());
   } catch {
     alive = { ...alive, ok: false, at: Date.now() };
@@ -411,11 +411,11 @@ async function injectOpenTabs() {
 chrome.runtime.onInstalled.addListener(() => {
   injectOpenTabs();
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: "link", title: "Trawlper ile indir", contexts: ["link", "video", "audio"] });
+    chrome.contextMenus.create({ id: "link", title: "Vevila ile indir", contexts: ["link", "video", "audio"] });
     chrome.contextMenus.create({ id: "img", title: "Görseli en büyük boyutuyla indir", contexts: ["image"] });
-    chrome.contextMenus.create({ id: "sel", title: "Seçili bağlantıları Trawlper ile indir", contexts: ["selection"] });
+    chrome.contextMenus.create({ id: "sel", title: "Seçili bağlantıları Vevila ile indir", contexts: ["selection"] });
     chrome.contextMenus.create({ id: "links", title: "Bu sayfadaki bütün bağlantılar…", contexts: ["page", "frame"] });
-    chrome.contextMenus.create({ id: "page", title: "Bu sayfadaki her şeyi Trawlper'da tara", contexts: ["page", "frame"] });
+    chrome.contextMenus.create({ id: "page", title: "Bu sayfadaki her şeyi Vevila'da tara", contexts: ["page", "frame"] });
   });
 });
 
@@ -649,7 +649,7 @@ async function sourcesFor(tab, src, drmHint) {
   rows.sort((a, b) => b.rank - a.rank);
   const host = hostOf(tab.url);
   const supported = MEDIA_HOSTS.some((h) => host === h || host.endsWith("." + h));
-  const page = { page: true, q: "★", label: supported ? "Sayfadan indir (en iyi kalite)" : "Sayfayı Trawlper'da aç", sub: supported ? "Kalite, altyazı ve ses seçilebilir" : "Trawlper sayfadaki her şeyi çözümler", url: tab.url, mode: "ask" };
+  const page = { page: true, q: "★", label: supported ? "Sayfadan indir (en iyi kalite)" : "Sayfayı Vevila'da aç", sub: supported ? "Kalite, altyazı ve ses seçilebilir" : "Vevila sayfadaki her şeyi çözümler", url: tab.url, mode: "ask" };
   if (supported) rows.unshift(page);
   else rows.push(page);
   return { drm, rows };

@@ -361,7 +361,7 @@ fn walk_ld(v: &serde_json::Value, c: &mut Collector, title: &str) {
 }
 
 pub async fn fetch_page(url: &str, h: &BTreeMap<String, String>) -> Result<(String, String)> {
-    // tarayıcı kimliğiyle git, "Trawl/1.0" görünce bir sürü site boş sayfa ya da engel döndürüyor
+    // tarayıcı kimliğiyle git, "Vevila/1.0" görünce bir sürü site boş sayfa ya da engel döndürüyor
     let rb = crate::http::hdrs(client().get(url), h)
         .timeout(Duration::from_secs(25))
         .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")

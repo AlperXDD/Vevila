@@ -16,7 +16,7 @@ fn main() {
         }
         writeln!(po, "msgid {}\nmsgstr {}\n", q(&indexed(k, k)), q(&indexed(k, v))).unwrap();
     }
-    std::fs::write(dir.join("trawl.po"), po).unwrap();
+    std::fs::write(dir.join("vevila.po"), po).unwrap();
 
     let cfg = slint_build::CompilerConfiguration::new()
         .with_style("fluent".into())
@@ -25,7 +25,7 @@ fn main() {
     slint_build::compile_with_config("ui/main.slint", cfg).unwrap();
 
     #[cfg(windows)]
-    embed_resource::compile("icons/trawl.rc", embed_resource::NONE).manifest_optional().unwrap();
+    embed_resource::compile("icons/vevila.rc", embed_resource::NONE).manifest_optional().unwrap();
 }
 
 /// "bağlam|metin" biçimi

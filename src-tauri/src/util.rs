@@ -2,9 +2,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 #[cfg(windows)]
-pub const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Trawl/1.0";
+pub const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Vevila/1.0";
 #[cfg(not(windows))]
-pub const UA: &str = "Mozilla/5.0 (X11; Linux x86_64) Trawl/1.0";
+pub const UA: &str = "Mozilla/5.0 (X11; Linux x86_64) Vevila/1.0";
 
 // eklentinin son ping'teki gerçek UA'sı; UA'ya bağlı imzalı CDN'ler için
 fn browser_ua_cell() -> &'static parking_lot::RwLock<String> {
@@ -126,7 +126,7 @@ pub fn name_from_url(u: &str) -> String {
 }
 
 pub fn unique_path(p: &Path) -> PathBuf {
-    let part = |x: &Path| PathBuf::from(format!("{}.trawl", x.display()));
+    let part = |x: &Path| PathBuf::from(format!("{}.vevila", x.display()));
     if !p.exists() && !part(p).exists() {
         return p.to_path_buf();
     }
@@ -231,11 +231,16 @@ pub fn data_dir() -> PathBuf {
     let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".into());
     #[cfg(not(windows))]
     let base = std::env::var("XDG_DATA_HOME").ok().filter(|v| v.starts_with('/')).unwrap_or_else(|| format!("{}/.local/share", std::env::var("HOME").unwrap_or_else(|_| ".".into())));
-    let p = PathBuf::from(&base).join("Trawl");
-    // eski adla (Velora) kalan veriyi bir kez taşı
-    let old = PathBuf::from(&base).join(["Vel", "ora"].concat());
-    if !p.exists() && old.exists() {
-        let _ = std::fs::rename(&old, &p);
+    let p = PathBuf::from(&base).join("Vevila");
+    // Only migrate a known profile, never merge or overwrite another one.
+    for name in ["Trawl", "Trawlper", "Velora"] {
+        let old = PathBuf::from(&base).join(name);
+        if !p.exists() && (old.join("state.json").is_file() || old.join("state.bak").is_file()) {
+            if std::fs::rename(&old, &p).is_err() && !p.exists() {
+                return old;
+            }
+            break;
+        }
     }
     let _ = std::fs::create_dir_all(&p);
     // çerezler ve şifreler burada, linux'ta başka kullanıcılar okumasın
@@ -609,7 +614,7 @@ mod job_tests_unix {
 mod hash_tests {
     #[test]
     fn picks_algo_by_length() {
-        let p = std::env::temp_dir().join(format!("trawl-hash-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("vevila-hash-{}", std::process::id()));
         std::fs::write(&p, b"abc").unwrap();
         let p = p.to_string_lossy().to_string();
         assert_eq!(super::hash_file(&p, "900150983CD24FB0D6963F7D28E17F72").unwrap().1, "900150983cd24fb0d6963f7d28e17f72");

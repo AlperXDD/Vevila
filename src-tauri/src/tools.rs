@@ -303,7 +303,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn broken_update_rolls_back() {
-        let dir = std::env::temp_dir().join(format!("trawl-tools-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vevila-tools-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let good = std::fs::read("/bin/true").unwrap();
@@ -320,7 +320,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn broken_update_rolls_back() {
-        let dir = std::env::temp_dir().join(format!("trawl-tools-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vevila-tools-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let good = std::fs::read(std::env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".into())).unwrap();

@@ -38,7 +38,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: Trawlper ${{ github.ref_name }}
+          name: Vevila ${{ github.ref_name }}
           # taslak olursa uygulamalar yeni sürümü göremez
           draft: false
           files: |

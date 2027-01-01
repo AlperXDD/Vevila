@@ -71,10 +71,10 @@ function setupManual(tab, items, describe, report) {
           referer:linked ? tab.url : "", title:linked ? tab.title : "", mode,
           height:mode === "video" ? Number(quality.value) : 0});
         if (!r?.ok) throw new Error();
-        report(mode === "ask" ? "Trawlper’da açıldı." : "Trawlper’a gönderildi.");
+        report(mode === "ask" ? "Vevila’da açıldı." : "Vevila’ya gönderildi.");
       }
     } catch {
-      report(saveAs ? "Kayıt iptal edildi veya başlatılamadı." : "Gönderilemedi. Trawlper’ı açıp tekrar dene.", true);
+      report(saveAs ? "Kayıt iptal edildi veya başlatılamadı." : "Gönderilemedi. Vevila’yı açıp tekrar dene.", true);
     } finally {
       busy = false;
       $("#start").disabled = !!current()?.drm;
