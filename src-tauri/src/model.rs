@@ -326,7 +326,7 @@ impl Task {
     }
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Clone, PartialEq)]
 pub struct TaskView {
     pub id: String,
     pub kind: Kind,

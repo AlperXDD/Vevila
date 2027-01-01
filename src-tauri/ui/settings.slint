@@ -181,10 +181,13 @@ component TimeField inherits Field {
 }
 
 component Pane inherits VerticalLayout {
+    property <bool> ready;
+    Timer { interval: 16ms; running: !root.ready; triggered => { root.ready = true; } }
+    animate padding-top { duration: Theme.mid; easing: cubic-bezier(0.16, 1, 0.3, 1); }
     spacing: 12px;
     padding-left: 20px;
     padding-right: 20px;
-    padding-top: 4px;
+    padding-top: root.ready || Theme.motion != 0 ? 4px : 22px;
     padding-bottom: 20px;
     alignment: start;
 }
@@ -428,7 +431,14 @@ export component SettingsDialog inherits Sheet {
                             height: 30px;
                             border-radius: Theme.r1;
                             background: Cfg.tab == t.key ? Theme.surface : ta.has-hover ? Theme.hover : transparent;
+                            animate background { duration: Theme.fast; }
                             border-width: Cfg.tab == t.key ? 1px : 0;
+                            Rectangle {
+                                width: 3px; x: 0px;
+                                height: Cfg.tab == t.key ? 16px : 0px;
+                                background: Theme.accent; border-radius: 1.5px;
+                                animate height { duration: Theme.mid; easing: ease-out; }
+                            }
                             border-color: Theme.border-subtle;
                             HorizontalLayout {
                                 padding-left: 10px;

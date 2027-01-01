@@ -3,7 +3,7 @@ import "fonts/GoogleSansFlex-Medium.ttf";
 import "fonts/GoogleSansFlex-SemiBold.ttf";
 import "fonts/GoogleSansCode-Regular.ttf";
 import { ScrollView, ListView } from "std-widgets.slint";
-import { Theme, Ico, Btn, IconBtn, Spinner, Field, Progress, Seg3, Check, Badge, Sheet, Link, Tip } from "widgets.slint";
+import { Theme, Ico, Btn, IconBtn, Spinner, Field, Progress, Seg3, Check, Badge, Sheet, Link, Tip, Switch } from "widgets.slint";
 import { AddDialog, Add } from "add.slint";
 import { Grabber, Grab } from "grab.slint";
 import { SettingsDialog, Cfg } from "settings.slint";
@@ -174,7 +174,6 @@ component NavBtn inherits Rectangle {
         mouse-cursor: pointer;
         clicked => {
             if root.key == "@ext" { Api.act("open", "ext"); }
-            else if root.key == "@settings" { Api.act("open", "settings"); }
             else { Api.set-filter(root.key); }
         }
     }
@@ -211,7 +210,6 @@ component Sidebar inherits Rectangle {
         VerticalLayout {
             spacing: 1px;
             NavBtn { key: "@ext"; label: @tr("Tarayıcı eklentisi"); icon: "puzzle"; }
-            NavBtn { key: "@settings"; label: @tr("Ayarlar"); icon: "gear"; kbd: "Ctrl ,"; }
         }
     }
 }
@@ -343,15 +341,17 @@ component CopyLine inherits VerticalLayout {
     in property <string> act;
     in property <string> tip;
     spacing: 4px;
+    property <bool> expanded: hover-zone.has-hover || action.hovered;
     Text { text: root.label; color: Theme.text-3; font-size: 12px; font-weight: 500; }
     Rectangle {
-        height: hover-zone.has-hover ? max(32px, full.preferred-height + 16px) : 32px;
+        height: root.expanded ? max(32px, full.preferred-height + 16px) : 32px;
         border-radius: Theme.r2;
         background: Theme.surface-2;
         border-width: 1px;
-        border-color: hover-zone.has-hover ? Theme.accent : Theme.border-subtle;
+        border-color: root.expanded ? Theme.accent : Theme.border-subtle;
         animate border-color { duration: Theme.fast; }
         clip: true;
+        hover-zone := TouchArea { }
         full := Text {
             x: 10px;
             width: max(1px, parent.width - 46px);
@@ -361,7 +361,7 @@ component CopyLine inherits VerticalLayout {
             font-size: 13px;
             wrap: char-wrap;
             y: 8px;
-            visible: hover-zone.has-hover;
+            visible: root.expanded;
         }
         HorizontalLayout {
             padding-left: 10px;
@@ -371,10 +371,12 @@ component CopyLine inherits VerticalLayout {
                 horizontal-stretch: 1;
                 min-width: 0px;
                 clip: true;
-                Text { x: 0px; y: 0px; width: parent.width; height: parent.height; visible: !hover-zone.has-hover; text: root.value; color: Theme.text-2; font-family: Theme.mono; font-size: 13px; vertical-alignment: center; overflow: elide; }
-                hover-zone := TouchArea { }
+                Text { x: 0px; y: 0px; width: parent.width; height: parent.height; visible: !root.expanded; text: root.value; color: Theme.text-2; font-family: Theme.mono; font-size: 13px; vertical-alignment: center; overflow: elide; }
             }
-            IconBtn { icon: root.icon; size: 14px; tip: root.tip; cross-axis-self-alignment: center; clicked => { Api.act(root.act, root.value); } }
+            Rectangle {
+                width: 28px;
+                action := IconBtn { y: 2px; icon: root.icon; size: 14px; tip: root.tip; clicked => { Api.act(root.act, root.value); } }
+            }
         }
     }
 }
@@ -605,7 +607,21 @@ export component MainWindow inherits Window {
     forward-focus: fs;
 
     property <string> watched-modal: S.modal;
-    changed watched-modal => { Tip.show = false; }
+    property <bool> retain-settings;
+    changed watched-modal => {
+        Tip.show = false;
+        if S.modal != "" || Theme.motion == 2 { root.retain-settings = S.modal == "settings"; }
+    }
+    Timer {
+        running: root.retain-settings && S.modal == "";
+        interval: Theme.motion == 2 ? 1ms : 175ms;
+        triggered => { root.retain-settings = false; }
+    }
+    public pure function title-hit(px: length, py: length) -> bool {
+        return S.modal == "" && py >= 5px && py < 45px && px > 5px && px < capture.x
+            && (px < menu-btn.x || px > forward-btn.x + forward-btn.width)
+            && (px < search-box.x || px > search-box.x + search-box.width);
+    }
 
     property <length> menu-x;
     property <length> menu-y;
@@ -644,11 +660,11 @@ export component MainWindow inherits Window {
                         spacing: 4px;
                         Image { source: @image-url("../icons/128x128.png"); width: 28px; height: 28px; }
                         Text { text: "Vevila"; font-weight: 600; font-size: 15px; color: Theme.text; width: 70px; vertical-alignment: center; }
-                        IconBtn { icon: "panel"; tip: @tr("Sol menü"); clicked => { root.sidebar-visible = !root.sidebar-visible; } }
+                        menu-btn := IconBtn { icon: "panel"; tip: @tr("Sol menü"); clicked => { root.sidebar-visible = !root.sidebar-visible; } }
                         IconBtn { icon: "back"; enabled: S.can-back; tip: @tr("Geri"); clicked => { Api.act("nav-back", ""); } }
-                        IconBtn { icon: "forward"; enabled: S.can-forward; tip: @tr("İleri"); clicked => { Api.act("nav-forward", ""); } }
+                        forward-btn := IconBtn { icon: "forward"; enabled: S.can-forward; tip: @tr("İleri"); clicked => { Api.act("nav-forward", ""); } }
                         Rectangle { horizontal-stretch: 1; }
-                        Rectangle {
+                        search-box := Rectangle {
                             width: min(440px, root.width * 0.35);
                             height: 30px;
                             border-radius: 8px;
@@ -674,6 +690,25 @@ export component MainWindow inherits Window {
                             }
                         }
                         Rectangle { horizontal-stretch: 1; }
+                        capture := Rectangle {
+                            width: 144px;
+                            height: 30px;
+                            border-radius: 8px;
+                            background: toggle.has-hover ? Theme.hover : Cfg.intercept ? Theme.accent-soft : Theme.surface;
+                            animate background { duration: Theme.fast; }
+                            accessible-role: button;
+                            accessible-label: Cfg.intercept ? @tr("Tarayıcıdan otomatik aktarmayı kapat") : @tr("Tarayıcıdan otomatik aktarmayı aç");
+                            HorizontalLayout {
+                                padding-left: 9px;
+                                padding-right: 8px;
+                                spacing: 6px;
+                                cross-axis-alignment: center;
+                                Ico { n: "globe"; size: 14px; colorize: Cfg.intercept ? Theme.accent-text : Theme.text-2; }
+                                Text { text: @tr("Oto. yakala"); color: Theme.text; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
+                                Switch { on: Cfg.intercept; }
+                            }
+                            toggle := TouchArea { mouse-cursor: pointer; clicked => { Cfg.set-bool("intercept", !Cfg.intercept); } }
+                        }
                         IconBtn { icon: "gear"; tip: @tr("Ayarlar"); clicked => { Api.act("open", "settings"); } }
                         IconBtn { icon: "panel"; on: S.detail-open; tip: @tr("Ayrıntılar (Enter)"); clicked => { S.detail-open = !S.detail-open; } }
                         Rectangle { width: 1px; height: 16px; background: Theme.border; }
@@ -788,6 +823,12 @@ export component MainWindow inherits Window {
                             Rectangle {
                                 vertical-stretch: 1;
                                 TouchArea { clicked => { Api.act("bulk", "clear"); fs.focus(); } }
+                                property <string> section: S.filter;
+                                property <bool> entering;
+                                changed section => { self.entering = true; }
+                                Timer { running: parent.entering; interval: 16ms; triggered => { parent.entering = false; } }
+                                opacity: self.entering && Theme.motion == 0 ? 0.62 : 1;
+                                animate opacity { duration: self.entering ? 0ms : Theme.mid; easing: ease-out; }
                                 list := ListView {
                                     visible: S.rows.length > 0;
                                     for t in S.rows: Rectangle {
@@ -897,7 +938,7 @@ export component MainWindow inherits Window {
 
     if S.modal == "add": AddDialog { }
     if S.modal == "grab": Grabber { }
-    if S.modal == "settings": SettingsDialog { }
+    if S.modal == "settings" || (root.retain-settings && S.modal == ""): SettingsDialog { leaving: S.modal != "settings"; }
     if S.modal == "ext": ExtDialog { }
     if S.modal == "confirm-delete": Sheet {
         w: 440px;

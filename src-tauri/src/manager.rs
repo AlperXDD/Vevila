@@ -88,6 +88,29 @@ pub struct Snapshot {
     pub ids: Option<Vec<String>>,
 }
 
+// Compare typed views in scheduling order. A reorder transmits the affected rows
+// and the new id list, even when no task fields have changed.
+fn view_delta(mut s: Snapshot, last: &mut Vec<TaskView>, full: bool, busy: bool) -> Option<Snapshot> {
+    if full {
+        last.clone_from(&s.tasks);
+        return Some(s);
+    }
+    if !busy && s.tasks == *last {
+        return None;
+    }
+    let mut ids = Vec::with_capacity(s.tasks.len());
+    let mut changed = Vec::new();
+    for (index, view) in s.tasks.iter().enumerate() {
+        ids.push(view.id.clone());
+        if last.get(index) != Some(view) {
+            changed.push(view.clone());
+        }
+    }
+    *last = std::mem::replace(&mut s.tasks, changed);
+    s.ids = Some(ids);
+    Some(s)
+}
+
 pub struct Manager {
     pub tasks: Mutex<Vec<Arc<Task>>>,
     pub settings: Mutex<Settings>,
@@ -110,7 +133,7 @@ pub struct Manager {
     pub ext_info: Mutex<(String, String)>,
     /// köprü portu açılamadıysa nedeni
     pub bridge_err: Mutex<String>,
-    last_views: Mutex<std::collections::HashMap<String, String>>,
+    last_views: Mutex<Vec<TaskView>>,
     last_saved: Mutex<Vec<u8>>,
     /// zamanlayıcı aralığında mıydık, None henüz bakılmadı
     sched_in: Mutex<Option<bool>>,
@@ -329,26 +352,10 @@ impl Manager {
         }
     }
 
-    /// her tıkta bütün listeyi göndermek yerine değişen satırlar, 2 sn'de bir tamamı
-    fn tick_snapshot(&self, full: bool) -> Snapshot {
-        let mut s = self.snapshot();
-        let mut last = self.last_views.lock();
-        let ids: Vec<String> = s.tasks.iter().map(|t| t.id.clone()).collect();
-        let mut fresh = std::collections::HashMap::new();
-        let mut changed = vec![];
-        for v in s.tasks.drain(..) {
-            let j = serde_json::to_string(&v).unwrap_or_default();
-            if full || last.get(&v.id) != Some(&j) {
-                changed.push(v.clone());
-            }
-            fresh.insert(v.id, j);
-        }
-        *last = fresh;
-        s.tasks = changed;
-        if !full {
-            s.ids = Some(ids);
-        }
-        s
+    // Keep the two-second full refresh for clocks, archive boundaries and reconciliation.
+    fn tick_snapshot(&self, full: bool, busy: bool) -> Option<Snapshot> {
+        let s = self.snapshot();
+        view_delta(s, &mut self.last_views.lock(), full, busy)
     }
 
     pub fn find(&self, id: &str) -> Option<Arc<Task>> {
@@ -434,7 +441,9 @@ impl Manager {
                 self.schedule_tick(&minute);
                 self.limiter.rate.store(rate_now(&self.settings.lock()) * 1024, Ordering::Relaxed);
             }
-            self.app.send(Ev::Tick(self.tick_snapshot(ticks.is_multiple_of(8))));
+            if let Some(snapshot) = self.tick_snapshot(ticks.is_multiple_of(8), busy) {
+                self.app.send(Ev::Tick(snapshot));
+            }
             // sync_data yavaş diskte uzun sürebilir, tik beklemesin
             if last_save.elapsed() > Duration::from_secs(3) && saving.as_ref().is_none_or(|h| h.is_finished()) {
                 last_save = Instant::now();
@@ -946,6 +955,30 @@ impl Manager {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn view_delta_tracks_changes_order_removal_and_idle() {
+        use super::{Snapshot, view_delta};
+        use crate::model::{Task, TaskData};
+        let view = |id: &str| Task::new(TaskData { id: id.into(), ..Default::default() }).view();
+        let sample = |tasks| Snapshot { tasks, speed: 0., history: vec![], session: 0, eta_total: -1., ids: None };
+        let mut cache = Vec::new();
+        let base = sample(vec![view("a"), view("b")]);
+        assert!(view_delta(base.clone(), &mut cache, true, false).unwrap().ids.is_none());
+        assert!(view_delta(base.clone(), &mut cache, false, false).is_none());
+        assert!(view_delta(base.clone(), &mut cache, false, true).unwrap().tasks.is_empty());
+        let mut next = base.clone();
+        next.tasks[1].done = 17;
+        let diff = view_delta(next, &mut cache, false, true).unwrap();
+        assert_eq!(diff.tasks.len(), 1);
+        assert_eq!(diff.tasks[0].done, 17);
+        let reordered = sample(vec![view("b"), view("a")]);
+        assert_eq!(view_delta(reordered, &mut cache, false, false).unwrap().ids.unwrap(), ["b", "a"]);
+        let removed = view_delta(sample(vec![view("b")]), &mut cache, false, false).unwrap();
+        assert_eq!(removed.ids.unwrap(), ["b"]);
+        assert!(removed.tasks.is_empty());
+        assert_eq!(view_delta(base, &mut cache, true, false).unwrap().tasks.len(), 2);
+    }
+
     use super::*;
 
     #[test]

@@ -77,3 +77,58 @@ test("background forwards quality, rejects DRM, and reports failure",async()=>{
   assert.equal((await send(items[2].url)).ok,false);
   assert.equal(request,null);
 });
+
+test("browser capture follows the desktop switch on consecutive downloads", async () => {
+  let enabled = false;
+  const code = read("background.js");
+  const ctx = vm.createContext({
+    chrome: {runtime: {id: "extension"}, storage: {local: {async set() {}}}},
+    APP: "http://localhost", BROWSER: "test", VERSION: "test", URL,
+    lastPoll: Date.now(), cfgReady: Promise.resolve(), urlHdr: new Map(), postBody: new Map(),
+    alive: {intercept: true, known: true, ok: true, at: Date.now(), skip: [], exts: []},
+    fetch: async () => ({json: async () => ({app: "Vevila", intercept: enabled})})
+  });
+  vm.runInContext(code.slice(code.indexOf("function adopt("), code.indexOf("async function native("))
+    + code.slice(code.indexOf("const hostOf ="), code.indexOf("async function takeOver(")), ctx);
+  const item = {url: "https://example.test/file.zip", totalBytes: 2000000};
+  assert.equal(await ctx.decide(item), null);
+  enabled = true;
+  assert.equal((await ctx.decide(item)).mode, "direct");
+  enabled = false;
+  assert.equal(await ctx.decide(item), null);
+});
+
+test("previews are opt-in, muted, exclusive, and expire after eight seconds", async () => {
+  const timers = new Map(), handlers = {}, videos = [];
+  let button;
+  const ctx = vm.createContext({
+    window:{addEventListener(k,fn){handlers[k]=fn;}},
+    document:{addEventListener(){},createElement(kind){
+      const el = {dataset:{}, setAttribute(){}, addEventListener(k,f){this[k]=f;},
+        append(){}, prepend(){}, scrollIntoView(){}, removeAttribute(){}, remove(){this.removed=true;},
+        pause(){}, load(){}, async play(){this.playing();}};
+      if (kind === "video") videos.push(el);
+      return el;
+    }},
+    setTimeout(f,ms){timers.set(ms,f);return ms;}, clearTimeout(ms){timers.delete(ms);}
+  });
+  vm.runInContext(read("preview.js"),ctx);
+  const card = {classList:{add(){},remove(){}},querySelector(){return {replaceWith(el){button=el;}};}};
+  const src = {url:"https://example.test/v.mp4?signature=test",direct:true,item:{kind:"video"}};
+  for (const blocked of [{...src,drm:true},{...src,item:{kind:"audio"}},null])
+    assert.equal(ctx.addPreview(card,blocked,"MP4",()=>{}),undefined);
+  const first=ctx.addPreview(card,src,"MP4",()=>{});
+  const second=ctx.addPreview(card,src,"MP4",()=>{});
+  assert.equal(videos.length,0);
+  await first.onclick();
+  assert.equal(videos[0].src,src.url);
+  assert.equal(videos[0].muted,true);
+  await second.onclick();
+  assert.ok(videos[0].removed);
+  timers.get(8000)();
+  assert.ok(videos[1].removed);
+  assert.equal(timers.size,0);
+  await button.onclick();
+  handlers.pagehide();
+  assert.ok(videos[2].removed);
+});

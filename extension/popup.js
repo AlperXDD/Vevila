@@ -71,6 +71,7 @@ function describe(it) {
     empty.textContent = "Videoyu oynatıp Yenile’ye bas veya bağlantıyı ekle.";
     list.append(empty);
   }
+  const previews = new Map();
   for (const it of items) {
     const d = describe(it);
     const src = manualSource(it.url, items);
@@ -90,6 +91,8 @@ function describe(it) {
       meta.textContent = !src ? "Kaynak kullanılamıyor." : "DRM korumalı içerik indirilemez.";
       continue;
     }
+    const preview = addPreview(card, src, d.label, report);
+    if (preview) previews.set(src.url, preview);
     const controls = document.createElement("div");
     controls.className = "controls";
     controls.innerHTML = `<select aria-label="İndirme türü" class="mode"></select>
@@ -132,6 +135,7 @@ function describe(it) {
       }
     };
   }
+  void fillPosters(tab.id, previews);
   async function dispatch(message) {
     const r = await chrome.runtime.sendMessage(message).catch(() => null);
     if (r?.ok) report("Vevila’ya gönderildi.");

@@ -340,7 +340,7 @@ async function decide(item) {
   if (!/^https?:/.test(url) || item.byExtensionId === chrome.runtime.id) return null;
   await cfgReady;
   // uygulama kapalı, son kurallarla karar ver. uyuyorsa aşağıda açtırılıyor
-  if (!(await ping()) && !alive.known) return null;
+  if (!(await ping(true)) && !alive.known) return null;
   if (!alive.intercept) return null;
   if (onSite(hostOf(item.referrer), alive.skip) || onSite(hostOf(url), alive.skip)) return null;
   const ext = extOfName(item.filename) || extOfName(new URL(url).pathname);

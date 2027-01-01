@@ -364,10 +364,20 @@ export component Sheet inherits Rectangle {
     in property <length> w: 600px;
     in property <length> max-h: 9999px;
     callback dismiss();
+    in property <bool> leaving;
+    property <bool> started;
+    Timer { interval: 16ms; running: !root.started; triggered => { root.started = true; } }
+    property <float> reveal: root.leaving ? 0 : root.started || Theme.motion == 2 ? 1 : 0;
+    animate reveal {
+        duration: Theme.motion == 2 ? 0ms : root.leaving ? 160ms : Theme.motion == 1 ? 110ms : 290ms;
+        easing: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    opacity: root.reveal;
     background: Theme.scrim;
     TouchArea { clicked => { Tip.show = false; root.dismiss(); } }
     box := Rectangle {
         width: min(root.w, root.width - 48px);
+        y: (root.height - self.height) / 2 + (Theme.motion == 0 ? (1 - root.reveal) * 30px : 0px);
         height: min(min(root.max-h, root.height - 64px), inner.preferred-height);
         border-radius: Theme.r3;
         background: Theme.surface;
@@ -379,5 +389,6 @@ export component Sheet inherits Rectangle {
         clip: true;
         TouchArea {}
         inner := VerticalLayout { @children }
+        if root.leaving: TouchArea {}
     }
 }

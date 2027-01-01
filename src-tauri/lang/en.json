@@ -1,4 +1,7 @@
 {
+  "Oto. yakala": "Auto-catch",
+  "Tarayıcıdan otomatik aktarmayı kapat": "Disable automatic browser downloads",
+  "Tarayıcıdan otomatik aktarmayı aç": "Enable automatic browser downloads",
   "Virüs taraması tamamlanamadı. Dosya otomatik açılmadı.": "Virus scan did not complete. The file was not opened automatically.",
   "Çöp kutusuna taşınamadı": "Could not move to the Recycle Bin",
   "Tüm indirmeler": "All downloads",

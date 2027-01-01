@@ -31,10 +31,14 @@ Yeni indirmeler varsayılan olarak `Downloads/Vevila` klasörüne kaydedilir. Ö
 
 ## Tarayıcı eklentisi
 
+Üst çubukta dişlinin yanındaki **Oto. yakala** anahtarı, tarayıcı indirmelerini Vevila’ya otomatik aktarmayı açar veya kapatır. Kapalıyken eklentiden elle indirmeye devam edebilirsin.
+
 1. Chrome’da `chrome://extensions` veya Edge’de `edge://extensions` sayfasını aç.
 2. Geliştirici modunu aç. **Paketlenmemiş öğe yükle** ile paketin içindeki `extension` klasörünü seç. Eski eklentiyi kullanıyorsan güncel sürümü yeniden yükle.
 3. Video sayfasını yenile ve videoyu oynat. Eklentiyi açıp algılanan kaynaklardan birini seç veya bağlantıyı elle gir.
 4. Video ya da ses seçeneğini ve kaliteyi belirle. Uygun doğrudan bağlantılarda tarayıcıya kaydetme seçeneğini de kullanabilirsin.
+
+Video kartındaki **Önizle** düğmesi MP4 ve desteklenen HLS kaynaklarını 8 saniye sessiz oynatır. Başka bir önizlemeye geçtiğinde veya pencereyi kapattığında oynatma durur. Bazı siteler videonun ayrı bir oynatıcıda açılmasına izin vermeyebilir.
 
 Manuel indirmede süre sınırı veya abonelik yoktur. DRM korumalı içerikler desteklenmez. Yalnızca indirme iznin olan içerikleri kullan.
 
@@ -52,5 +56,7 @@ npm run ext:build
 Windows debug çıktısı `src-tauri/target/debug/vevila.exe` dosyasıdır. Skia derlemesi için GitHub Actions üzerinden **Vevila Windows Skia** iş akışı elle çalıştırılır.
 
 ### Bileşenler
+
+HLS önizlemesinde [hls.js 1.7.5](https://www.npmjs.com/package/hls.js/v/1.7.5) kullanılır. Yerel oynatıcı dosyası npm paketindeki `dist/hls.light.min.js` dosyasıdır. [Lisans metni](extension/LICENSE-hls.js.txt) eklentiye dahildir.
 
 Arayüz [Slint](https://slint.dev/), medya işlemleri [yt-dlp](https://github.com/yt-dlp/yt-dlp) ve [FFmpeg](https://ffmpeg.org/) kullanır. [Google Sans Flex](src-tauri/ui/fonts/OFL-GoogleSansFlex.txt) ve [Google Sans Code](src-tauri/ui/fonts/OFL-GoogleSansCode.txt) SIL Open Font License kapsamındadır.

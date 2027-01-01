@@ -4,6 +4,8 @@ slint::include_modules!();
 mod fmt;
 mod history;
 mod accent;
+#[cfg(windows)]
+mod titlebar;
 
 use crate::app::{self, Ev};
 use crate::manager::{Manager, Snapshot};
@@ -193,6 +195,8 @@ pub fn run(m: Arc<Manager>) {
     let hidden = std::env::args().any(|a| a == "--tray") && s.tray;
     if !hidden {
         let _ = w.show();
+        #[cfg(windows)]
+        titlebar::install(w.window());
         w.invoke_focus_list();
     }
     let ready = m.clone();
@@ -368,6 +372,8 @@ impl Ctl {
 
     pub(crate) fn show(&mut self) {
         let _ = self.w.show();
+        #[cfg(windows)]
+        titlebar::install(self.w.window());
         self.w.invoke_focus_list();
         use slint::winit_030::WinitWindowAccessor;
         self.w.window().with_winit_window(|w| {
@@ -398,6 +404,7 @@ impl Ctl {
 
     pub(crate) fn apply_look(&mut self) {
         let st = &self.settings;
+        self.w.global::<Cfg>().set_intercept(st.intercept);
         let theme = self.w.global::<Theme>();
         theme.set_mode(match st.theme.as_str() {
             "light" => 1,
@@ -1733,6 +1740,13 @@ fn demo() -> Option<slint::Timer> {
         }
         with(|c| {
             if i > 0 {
+                if std::env::var_os("VEVILA_DEMO_GEOMETRY").is_some() {
+                    use std::io::Write;
+                    let win = c.w.window();
+                    if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(dir.join("geometry.log")) {
+                        let _ = writeln!(f, "{i} {:?} {:?} max={} caption={}", win.position(), win.size(), win.is_maximized(), c.w.invoke_title_hit(298., 21.));
+                    }
+                }
                 c.s().set_st_session(ss("Bu oturumda 4,5 MB"));
                 c.s().set_st_free(ss("113,5 GB boş"));
                 if let Ok(b) = c.w.window().take_snapshot() {
