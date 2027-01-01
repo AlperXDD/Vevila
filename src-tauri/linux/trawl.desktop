@@ -1,0 +1,9 @@
+[Desktop Entry]
+Categories=Utility;Network;
+Comment=Trawlper Download Manager
+Exec=trawlper
+Icon=trawl
+Name=Trawlper
+StartupWMClass=trawl
+Terminal=false
+Type=Application

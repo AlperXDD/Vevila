@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Trawlper</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icon48.png" width="26" height="26" alt="">
+    <strong>Trawlper</strong>
+    <span class="st" id="st"><i></i><span>Bağlanıyor</span></span>
+    <button id="settingsBtn" aria-label="Ayarlar" title="Ayarlar" aria-controls="settings" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>
+    </button>
+  </header>
+  <div id="off" hidden>Masaüstü çevrimdışı. Doğrudan dosyaları tarayıcıya kaydedebilirsin.</div>
+  <div class="heading"><h1>Videolar</h1><span id="cnt">…</span>
+    <button id="refresh"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg>Yenile</button>
+  </div>
+  <ul id="list" aria-label="Bu sekmedeki medya"><li class="empty">Videolar aranıyor…</li></ul>
+  <output id="result" role="status" aria-live="polite"></output>
+  <footer>
+    <button id="paste"><span>＋</span>Bağlantı ekle</button>
+    <button id="page">Sayfayı indir</button>
+    <button id="grab">Tümünü tara</button>
+  </footer>
+  <details id="editor"><summary>Manuel indirme</summary>
+  <form id="manual">
+    
+    <label>Kaynak<select id="source"><option value="paste">Bağlantı yapıştır</option></select></label>
+    <label id="urlRow"><input type="url" aria-label="Video bağlantısı" id="url" placeholder="https://…  Video veya sayfa bağlantısı" required></label>
+    <div class="row">
+      <label>İşlem<select id="action"></select></label>
+      <label id="qualityRow">En yüksek kalite<select id="quality"></select></label>
+    </div>
+    <div class="row">
+      <button class="btn p" id="start" type="submit">İndir</button>
+      <button class="btn" id="save" type="button" hidden>Farklı kaydet…</button>
+    </div>
+  </form>
+  </details>
+  <details id="settings"><summary>Ayarlar</summary>
+  <label class="site" id="site" hidden><input type="checkbox" id="skip"><span>Bu sitede indirmeleri devralma</span><small id="host"></small></label>
+  <label class="site"><input type="checkbox" id="panel"><span>Videoların üstünde İndir düğmesi</span><small id="phost"></small></label>
+  </details>
+  <script src="manual.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

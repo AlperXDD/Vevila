@@ -1,0 +1,48 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            formats: nsis
+          # eski glibc, appimage daha çok dağıtımda açılsın
+          - os: ubuntu-22.04
+            formats: deb,appimage
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: cargo install cargo-packager --locked
+      # cargo-packager AppRun'ı 0764 bırakıyor, appimagetool reddediyor; izni düzeltip tekrar dene
+      - run: cargo packager --release -f ${{ matrix.formats }} || (chmod a+rx ~/.cache/.cargo-packager/AppImage/* && cargo packager --release -f appimage)
+      - if: runner.os == 'Linux'
+        run: cargo install cargo-generate-rpm --locked && cargo generate-rpm
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Trawlper ${{ github.ref_name }}
+          # taslak olursa uygulamalar yeni sürümü göremez
+          draft: false
+          files: |
+            src-tauri/target/release/*-setup.exe
+            src-tauri/target/release/*.deb
+            src-tauri/target/release/*.AppImage
+            src-tauri/target/generate-rpm/*.rpm

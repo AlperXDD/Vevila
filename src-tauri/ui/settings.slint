@@ -1,0 +1,807 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Ico, Btn, IconBtn, Spinner, Field, Sheet, Seg, Switch, SwitchRow, Slider, Badge, Link } from "widgets.slint";
+
+export struct TabItem { key: string, label: string }
+export struct Rule { a: string, b: string, c: string }
+export struct ToolRow { key: string, name: string, desc: string, installed: bool, ver: string, prog: float, prog-text: string }
+
+export global Cfg {
+    in-out property <string> tab: "genel";
+    in-out property <[TabItem]> tabs;
+    in-out property <string> q;
+    in-out property <bool> saved;
+    in-out property <bool> win;
+    in-out property <string> version;
+    in-out property <string> folder;
+    in-out property <bool> categorize;
+    in-out property <bool> clipboard;
+    in-out property <bool> tray;
+    in-out property <bool> autostart;
+    in-out property <bool> auto-resume;
+    in-out property <bool> notify;
+    in-out property <bool> sound;
+    in-out property <bool> scan;
+    in-out property <bool> extract;
+    in-out property <bool> extract-delete;
+    in-out property <bool> auto-hash;
+    in-out property <bool> open-done;
+    in-out property <string> run-cmd;
+    in-out property <int> after-all;
+    in-out property <int> connections;
+    in-out property <int> concurrent;
+    in-out property <int> limit-i;
+    in-out property <string> limit-text;
+    in-out property <int> hostc-i;
+    in-out property <string> hostc-text;
+    in-out property <bool> alt-limit;
+    in-out property <string> alt-start;
+    in-out property <string> alt-stop;
+    in-out property <int> alt-i;
+    in-out property <string> alt-text;
+    in-out property <bool> schedule;
+    in-out property <string> sched-start;
+    in-out property <string> sched-stop;
+    in-out property <[bool]> days;
+    in-out property <string> proxy;
+    in-out property <int> height-i;
+    in-out property <int> container-i;
+    in-out property <int> codec-i;
+    in-out property <int> bitrate-i;
+    in-out property <int> cookies-i;
+    in-out property <int> theme-i;
+    in-out property <int> accent-i;
+    in-out property <int> density-i;
+    in-out property <int> motion-i;
+    in-out property <int> lang-i;
+    in-out property <bool> intercept;
+    in-out property <bool> focus-on-add;
+    in-out property <int> min-kb;
+    in-out property <string> min-kb-text;
+    in-out property <int> ask-i;
+    in-out property <string> ask-text;
+    in-out property <string> exts;
+    in-out property <[string]> skip;
+    in-out property <[Rule]> rules;
+    in-out property <[Rule]> logins;
+    in-out property <[ToolRow]> tools;
+    in-out property <string> busy;
+    in-out property <bool> tools-auto;
+    callback set-bool(string, bool);
+    callback set-int(string, int);
+    callback set-str(string, string);
+    callback search(string);
+    callback pick-folder(int);
+    callback open-folder();
+    callback export-list();
+    callback import-list();
+    callback install(string);
+    callback rule(int, int, string);
+    callback login(int, int, string);
+    callback add-rule();
+    callback del-rule(int);
+    callback add-login();
+    callback del-login(int);
+    callback day(int);
+    callback unskip(string);
+    callback default-exts();
+    callback close();
+    callback open-ext();
+}
+
+component Group inherits Rectangle {
+    border-radius: Theme.r3;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    background: Theme.surface;
+    clip: true;
+    VerticalLayout { @children }
+}
+
+component Line inherits Rectangle {
+    in property <string> label;
+    in property <string> desc;
+    in property <bool> mono-desc;
+    min-height: hl.min-height;
+    hl := HorizontalLayout {
+        padding-top: 10px;
+        padding-bottom: 10px;
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: root.label; color: Theme.text; font-weight: 500; wrap: word-wrap; }
+            if root.desc != "": Text {
+                text: root.desc;
+                color: Theme.text-3;
+                font-size: 12px;
+                font-family: root.mono-desc ? Theme.mono : "";
+                wrap: root.mono-desc ? no-wrap : word-wrap;
+                overflow: elide;
+            }
+        }
+        HorizontalLayout { spacing: 6px; alignment: end; cross-axis-alignment: center; @children }
+    }
+}
+
+component StackLine inherits VerticalLayout {
+    in property <string> label;
+    in property <string> desc;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-left: 14px;
+    padding-right: 14px;
+    spacing: 8px;
+    VerticalLayout {
+        spacing: 2px;
+        Text { text: root.label; color: Theme.text; font-weight: 500; wrap: word-wrap; }
+        if root.desc != "": Text { text: root.desc; color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
+    }
+    HorizontalLayout { spacing: 6px; alignment: start; cross-axis-alignment: center; @children }
+}
+
+component SliderLine inherits VerticalLayout {
+    in property <string> label;
+    in property <string> val;
+    in property <string> desc;
+    in property <int> min;
+    in property <int> max;
+    in property <int> step: 1;
+    in-out property <int> value;
+    callback commit(int);
+    callback live(int);
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-left: 14px;
+    padding-right: 14px;
+    spacing: 6px;
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: root.label; color: Theme.text; font-weight: 500; horizontal-stretch: 1; wrap: word-wrap; vertical-alignment: center; }
+        Text { text: root.val; color: Theme.text-2; font-size: 13px; vertical-alignment: center; }
+    }
+    Slider { min: root.min; max: root.max; step: root.step; value <=> root.value; moved(v) => { root.live(v); } released(v) => { root.commit(v); } }
+    if root.desc != "": Text { text: root.desc; color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
+}
+
+component Sep inherits Rectangle { height: 1px; background: Theme.border-subtle; }
+
+component TimeField inherits Field {
+    width: 72px;
+    height: 28px;
+}
+
+component Pane inherits VerticalLayout {
+    spacing: 12px;
+    padding-left: 20px;
+    padding-right: 20px;
+    padding-top: 4px;
+    padding-bottom: 20px;
+    alignment: start;
+}
+
+component About inherits HorizontalLayout {
+    in property <string> k;
+    in property <string> v;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    padding-left: 14px;
+    padding-right: 14px;
+    spacing: 12px;
+    Text { width: 92px; text: root.k; color: Theme.text-3; font-size: 13px; vertical-alignment: top; }
+    Text { text: root.v; color: Theme.text; font-size: 13px; wrap: word-wrap; horizontal-stretch: 1; }
+}
+
+component Edit inherits VerticalLayout {
+    in property <string> label;
+    in property <string> placeholder;
+    in property <string> value;
+    in property <string> note;
+    callback commit(string);
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-left: 14px;
+    padding-right: 14px;
+    spacing: 6px;
+    Text { text: root.label; color: Theme.text; font-weight: 500; wrap: word-wrap; }
+    Field { mono: true; placeholder: root.placeholder; text: root.value; done(v) => { if v != root.value { root.commit(v); } } }
+    if root.note != "": Text { text: root.note; color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
+}
+
+component AdvToggle inherits Rectangle {
+    in property <bool> open;
+    in property <string> summary;
+    callback toggled;
+    min-height: hl.min-height;
+    border-radius: Theme.r2;
+    border-width: 1px;
+    border-color: root.open ? Theme.border : Theme.border-subtle;
+    background: ta.has-hover ? Theme.hover : Theme.surface-2;
+    animate background, border-color { duration: Theme.fast; }
+    hl := HorizontalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Ico {
+            n: "caret";
+            size: 12px;
+            colorize: Theme.text-2;
+            cross-axis-self-alignment: center;
+            transform-rotation: root.open ? 0deg : -90deg;
+        }
+        Text {
+            text: @tr("Gelişmiş seçenekler");
+            color: Theme.text;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+        if root.summary != "" && !root.open: Text {
+            text: root.summary;
+            color: Theme.text-3;
+            font-size: 12px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            horizontal-alignment: right;
+            overflow: elide;
+        }
+        if root.summary == "" || root.open: Rectangle { horizontal-stretch: 1; }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+}
+
+component FolderBtn inherits Rectangle {
+    in property <string> text;
+    in property <bool> empty;
+    callback clicked;
+    height: 32px;
+    border-radius: Theme.r1;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.border-strong : Theme.border;
+    background: ta.pressed ? Theme.pressed : ta.has-hover ? Theme.hover : Theme.surface;
+    animate background, border-color { duration: Theme.fast; }
+    clip: true;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        Ico { n: "folder"; size: 13px; colorize: root.empty ? Theme.text-3 : Theme.text-2; cross-axis-self-alignment: center; }
+        Text {
+            text: root.text;
+            color: root.empty ? Theme.text-3 : Theme.text;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component SettingsDialog inherits Sheet {
+    w: 860px;
+    property <bool> adv-genel;
+    property <bool> adv-indirme;
+    property <bool> adv-medya;
+    property <bool> adv-gorunum;
+    property <bool> adv-tarayici;
+    property <bool> adv-kurallar;
+    property <bool> adv-bilesen;
+    property <bool> adv-hakkinda;
+    dismiss => { Cfg.close(); }
+    FocusScope {
+        // sabit yükseklik yoksa Sheet içeriği tercih edilen boydan kısa sanıp kırpıyor
+        height: min(640px, root.height - 64px);
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape { Cfg.close(); return accept; }
+            return reject;
+        }
+        HorizontalLayout {
+            Rectangle {
+                width: 184px;
+                background: Theme.bg-sunken;
+                Rectangle { x: parent.width - 1px; width: 1px; background: Theme.border-subtle; }
+                VerticalLayout {
+                    padding: 12px;
+                    padding-right: 13px;
+                    spacing: 8px;
+                    Field { height: 30px; placeholder: @tr("Ayarlarda ara"); text <=> Cfg.q; edited(v) => { Cfg.search(v); } }
+                    VerticalLayout {
+                        spacing: 2px;
+                        vertical-stretch: 1;
+                        alignment: start;
+                        for t in Cfg.tabs: Rectangle {
+                            height: 30px;
+                            border-radius: Theme.r1;
+                            background: Cfg.tab == t.key ? Theme.surface : ta.has-hover ? Theme.hover : transparent;
+                            border-width: Cfg.tab == t.key ? 1px : 0;
+                            border-color: Theme.border-subtle;
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                Text {
+                                    text: t.label;
+                                    color: Cfg.tab == t.key ? Theme.text : Theme.text-2;
+                                    font-weight: 500;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                            ta := TouchArea { mouse-cursor: pointer; clicked => { Cfg.tab = t.key; } }
+                        }
+                    }
+                    if Cfg.saved: HorizontalLayout {
+                        spacing: 6px;
+                        padding-left: 4px;
+                        Ico { n: "check"; size: 13px; colorize: Theme.ok; cross-axis-self-alignment: center; }
+                        Text { text: @tr("Kaydedildi"); color: Theme.ok; font-size: 12px; vertical-alignment: center; }
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    padding-top: 14px;
+                    padding-bottom: 12px;
+                    padding-left: 20px;
+                    padding-right: 16px;
+                    spacing: 12px;
+                    Text {
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                        color: Theme.text;
+                        font-size: 16px;
+                        font-weight: 600;
+                        overflow: elide;
+                        text: Cfg.tab == "genel" ? @tr("Genel") : Cfg.tab == "indirme" ? @tr("İndirme") : Cfg.tab == "medya" ? @tr("Video ve ses") : Cfg.tab == "gorunum" ? @tr("Görünüm")
+                            : Cfg.tab == "tarayici" ? @tr("Tarayıcı") : Cfg.tab == "kurallar" ? @tr("Klasör ve giriş") : Cfg.tab == "bilesen" ? @tr("Bileşenler") : @tr("Hakkında");
+                    }
+                    IconBtn { icon: "x"; tip: @tr("Kapat"); cross-axis-self-alignment: center; clicked => { Cfg.close(); } }
+                }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        alignment: start;
+                        if Cfg.tab == "genel": Pane {
+                            Group {
+                                Line {
+                                    label: @tr("İndirme klasörü");
+                                    desc: Cfg.folder;
+                                    mono-desc: true;
+                                    Btn { small: true; text: @tr("Aç"); clicked => { Cfg.open-folder(); } }
+                                    Btn { small: true; text: @tr("Değiştir"); clicked => { Cfg.pick-folder(-1); } }
+                                }
+                                Sep { }
+                                SwitchRow { label: @tr("Dosyaları klasörlere ayır"); desc: @tr("Video, Müzik, Belgeler gibi alt klasörlere kendiliğinden yerleştirir"); on: Cfg.categorize; toggled => { Cfg.set-bool("categorize", !Cfg.categorize); } }
+                            }
+                            Group {
+                                SwitchRow { label: @tr("Kopyalanan bağlantıyı algıla"); desc: @tr("Bir adres kopyaladığında indirmeyi önerir"); on: Cfg.clipboard; toggled => { Cfg.set-bool("clipboard", !Cfg.clipboard); } }
+                                Sep { }
+                                SwitchRow { label: @tr("Bildirim göster"); desc: @tr("İndirme bittiğinde ya da sorun çıktığında haber verir"); on: Cfg.notify; toggled => { Cfg.set-bool("notify", !Cfg.notify); } }
+                            }
+                            AdvToggle {
+                                open: root.adv-genel || Cfg.q != "";
+                                summary: @tr("Arka plan, arşiv, virüs tarama, otomatik işlem");
+                                toggled => { root.adv-genel = !root.adv-genel; }
+                            }
+                            if root.adv-genel || Cfg.q != "": VerticalLayout {
+                                spacing: 12px;
+                                Group {
+                                    SwitchRow { label: @tr("Kapatınca arka planda kal"); desc: @tr("Pencere kapansa da indirmeler sistem tepsisinde sürer"); on: Cfg.tray; toggled => { Cfg.set-bool("tray", !Cfg.tray); } }
+                                    Sep { }
+                                    SwitchRow { label: Cfg.win ? @tr("Windows açılınca başlat") : @tr("Oturum açılınca başlat"); desc: @tr("Arka planda sessizce açılır"); on: Cfg.autostart; toggled => { Cfg.set-bool("autostart", !Cfg.autostart); } }
+                                    Sep { }
+                                    SwitchRow { label: @tr("Yarım kalanları sürdür"); desc: @tr("Uygulama açılınca yarım indirmelere devam eder"); on: Cfg.auto-resume; toggled => { Cfg.set-bool("auto_resume", !Cfg.auto-resume); } }
+                                    Sep { }
+                                    SwitchRow { label: @tr("Bitiş sesi"); desc: @tr("İndirme tamamlanınca kısa bir ses çalar"); on: Cfg.sound; toggled => { Cfg.set-bool("sound", !Cfg.sound); } }
+                                }
+                                Group {
+                                    SwitchRow { label: @tr("Virüs taraması yap"); desc: Cfg.win ? @tr("Windows Defender ile tarar; tehdit bulursa indirme durur") : @tr("ClamAV ile tarar; tehdit bulursa indirme durur"); on: Cfg.scan; toggled => { Cfg.set-bool("scan", !Cfg.scan); } }
+                                    Sep { }
+                                    SwitchRow { label: @tr("Sıkıştırılmış dosyaları aç"); desc: @tr("İnen zip, 7z, rar ve tar dosyalarını yanındaki klasöre çıkarır"); on: Cfg.extract; toggled => { Cfg.set-bool("extract", !Cfg.extract); } }
+                                    if Cfg.extract: Sep { }
+                                    if Cfg.extract: SwitchRow { label: @tr("Açtıktan sonra arşivi sil"); desc: @tr("Çıkarılan arşiv dosyasını çöp kutusuna taşır"); on: Cfg.extract-delete; toggled => { Cfg.set-bool("extract_delete", !Cfg.extract-delete); } }
+                                    Sep { }
+                                    SwitchRow { label: @tr("Bitince dosyayı aç"); desc: @tr("Biten dosyayı ya da çıkarılan klasörü kendiliğinden açar"); on: Cfg.open-done; toggled => { Cfg.set-bool("open_done", !Cfg.open-done); } }
+                                    Sep { }
+                                    SwitchRow { label: @tr("Dosya doğruluğunu denetle"); desc: @tr("Sunucuda doğrulama kodu (sha256) varsa inen dosyayla karşılaştırır"); on: Cfg.auto-hash; toggled => { Cfg.set-bool("auto_hash", !Cfg.auto-hash); } }
+                                    Sep { }
+                                    StackLine {
+                                        label: @tr("Hepsi bitince");
+                                        desc: @tr("Tüm indirmeler tamamlanınca bir kez uygulanır, sonra sıfırlanır");
+                                        Seg { items: [@tr("Hiçbiri"), @tr("Uyut"), @tr("Beklet"), @tr("güç" => "Kapat"), @tr("Çık")]; current: Cfg.after-all; picked(i) => { Cfg.set-int("after_all", i); } }
+                                    }
+                                    Sep { }
+                                    Edit {
+                                        label: @tr("Bitince komut çalıştır");
+                                        placeholder: @tr("Örnek:") + (Cfg.win ? " copy {path} D:\\Yedek" : " cp {path} ~/Yedek");
+                                        value: Cfg.run-cmd;
+                                        note: "{path}, {folder} " + @tr("ve") + " {name} " + @tr("otomatik doldurulur. Boş bırakırsan çalışmaz.");
+                                        commit(v) => { Cfg.set-str("run_cmd", v); }
+                                    }
+                                }
+                                Group {
+                                    Line {
+                                        label: @tr("Liste aktarımı");
+                                        desc: @tr("Bağlantıları metin dosyasına kaydet ya da dosyadan topluca ekle");
+                                        Btn { small: true; text: @tr("Bitmeyenleri kaydet"); clicked => { Cfg.export-list(); } }
+                                        Btn { small: true; text: @tr("Dosyadan ekle"); clicked => { Cfg.import-list(); } }
+                                    }
+                                }
+                            }
+                        }
+                        if Cfg.tab == "indirme": Pane {
+                            Group {
+                                SliderLine { label: @tr("Hız sınırı"); val: Cfg.limit-text; min: 0; max: 8; value: Cfg.limit-i; desc: @tr("İnterneti yavaşlatmamak için toplam hıza sınır koyar, anında geçerli olur"); live(v) => { Cfg.set-int("limit_i", v); } }
+                                Sep { }
+                                SliderLine { label: @tr("Aynı anda indirme"); val: Cfg.concurrent; min: 1; max: 10; value: Cfg.concurrent; desc: @tr("Aynı anda en fazla kaç dosyanın ineceğini belirler"); live(v) => { Cfg.concurrent = v; } commit(v) => { Cfg.set-int("concurrent", v); } }
+                            }
+                            AdvToggle {
+                                open: root.adv-indirme || Cfg.q != "";
+                                summary: @tr("Bağlantı sayısı, zamanlayıcı, proxy");
+                                toggled => { root.adv-indirme = !root.adv-indirme; }
+                            }
+                            if root.adv-indirme || Cfg.q != "": VerticalLayout {
+                                spacing: 12px;
+                                Group {
+                                    SliderLine { label: @tr("Dosya başına parça"); val: Cfg.connections; min: 1; max: 32; value: Cfg.connections; desc: @tr("Dosyayı parçalara bölerek hızlandırır. Çoğu site için 8 idealdir."); live(v) => { Cfg.connections = v; } commit(v) => { Cfg.set-int("connections", v); } }
+                                    Sep { }
+                                    SliderLine { label: @tr("Site başına en çok bağlantı"); val: Cfg.hostc-text; min: 0; max: 4; value: Cfg.hostc-i; desc: @tr("Aynı siteden inen dosyaların toplam bağlantısı. Çok yüksek değer engellenmeye yol açabilir."); live(v) => { Cfg.set-int("hostc_i", v); } }
+                                }
+                                Group {
+                                    SwitchRow { label: @tr("Saate göre hız sınırı"); desc: @tr("Belirlenen saatlerde genel hız sınırı yerine bu sınır geçerli olur"); on: Cfg.alt-limit; toggled => { Cfg.set-bool("alt_limit", !Cfg.alt-limit); } }
+                                    if Cfg.alt-limit: Sep { }
+                                    if Cfg.alt-limit: Line {
+                                        label: @tr("Saat aralığı");
+                                        desc: @tr("Gece yarısını geçebilir");
+                                        TimeField { text: Cfg.alt-start; done(v) => { Cfg.set-str("alt_start", v); } }
+                                        Text { text: @tr("ile"); color: Theme.text-3; vertical-alignment: center; }
+                                        TimeField { text: Cfg.alt-stop; done(v) => { Cfg.set-str("alt_stop", v); } }
+                                    }
+                                    if Cfg.alt-limit: Sep { }
+                                    if Cfg.alt-limit: SliderLine { label: @tr("Bu saatlerdeki hız"); val: Cfg.alt-text; min: 0; max: 8; value: Cfg.alt-i; live(v) => { Cfg.set-int("alt_i", v); } }
+                                }
+                                Group {
+                                    SwitchRow { label: @tr("Zamanlayıcı"); desc: @tr("Seçili günlerde belirlenen saatte indirmeleri başlatır, bitişte duraklatır"); on: Cfg.schedule; toggled => { Cfg.set-bool("schedule", !Cfg.schedule); } }
+                                    if Cfg.schedule: Sep { }
+                                    if Cfg.schedule: Line {
+                                        label: @tr("Saat aralığı");
+                                        desc: @tr("Bilgisayar açık ve Trawlper çalışıyor olmalı");
+                                        TimeField { text: Cfg.sched-start; done(v) => { Cfg.set-str("schedule_start", v); } }
+                                        Text { text: @tr("ile"); color: Theme.text-3; vertical-alignment: center; }
+                                        TimeField { text: Cfg.sched-stop; done(v) => { Cfg.set-str("schedule_stop", v); } }
+                                    }
+                                    if Cfg.schedule: Sep { }
+                                    if Cfg.schedule: StackLine {
+                                        label: @tr("Günler");
+                                        desc: @tr("Gece yarısını aşan aralık başladığı güne sayılır");
+                                        Seg { multi: true; marks: Cfg.days; items: [@tr("Pzt"), @tr("Sal"), @tr("Çar"), @tr("Per"), @tr("Cum"), @tr("Cmt"), @tr("Paz")]; picked(i) => { Cfg.day(i); } }
+                                    }
+                                }
+                                Group {
+                                    Edit {
+                                        label: @tr("Proxy sunucusu");
+                                        placeholder: @tr("Boşsa sistem ayarı. Örnek: socks5://127.0.0.1:1080");
+                                        value: Cfg.proxy;
+                                        note: @tr("İndirmeleri aracı sunucu üzerinden geçirir (http, https, socks5). Video indirmeleri de bunu kullanır.");
+                                        commit(v) => { Cfg.set-str("proxy", v); }
+                                    }
+                                }
+                            }
+                        }
+                        if Cfg.tab == "medya": Pane {
+                            Group {
+                                StackLine {
+                                    label: @tr("Varsayılan video kalitesi");
+                                    desc: @tr("Seçtiğin kalite yoksa bir altındaki kendiliğinden seçilir");
+                                    Seg { items: ["2160p", "1440p", "1080p", "720p", "480p"]; current: Cfg.height-i; picked(i) => { Cfg.set-int("height_i", i); } }
+                                }
+                                Sep { }
+                                Line {
+                                    label: @tr("Ses biçimi");
+                                    desc: @tr("Yalnızca ses indirirken kullanılır. MP3 her cihazda açılır");
+                                    Seg { items: ["MP3", "M4A", "OPUS", "FLAC"]; current: Cfg.codec-i; picked(i) => { Cfg.set-int("codec_i", i); } }
+                                }
+                            }
+                            AdvToggle {
+                                open: root.adv-medya || Cfg.q != "";
+                                summary: @tr("Video türü, ses kalitesi, tarayıcı oturumu");
+                                toggled => { root.adv-medya = !root.adv-medya; }
+                            }
+                            if root.adv-medya || Cfg.q != "": VerticalLayout {
+                                spacing: 12px;
+                                Group {
+                                    Line { label: @tr("Video dosya türü"); desc: @tr("MP4 neredeyse her oynatıcıda sorunsuz açılır"); Seg { items: ["MP4", "MKV", "WebM"]; current: Cfg.container-i; picked(i) => { Cfg.set-int("container_i", i); } } }
+                                    Sep { }
+                                    StackLine {
+                                        label: @tr("Ses kalitesi");
+                                        desc: @tr("Yüksek değer daha net ses, biraz daha büyük dosya demektir");
+                                        Seg { items: ["320 kbps", "256 kbps", "192 kbps", "128 kbps"]; current: Cfg.bitrate-i; picked(i) => { Cfg.set-int("bitrate_i", i); } }
+                                    }
+                                }
+                                Group {
+                                    StackLine {
+                                        label: @tr("Tarayıcı çerezleri");
+                                        desc: @tr("Yaş sınırı ya da üyelik isteyen videolar için. Chrome ve Edge şifrelediği için desteklenmez; eklentiden gelen videolarda oturum zaten kullanılır.");
+                                        Seg { items: [@tr("Kapalı"), "Firefox", "Brave", "Opera"]; current: Cfg.cookies-i; picked(i) => { Cfg.set-int("cookies_i", i); } }
+                                    }
+                                }
+                            }
+                        }
+                        if Cfg.tab == "gorunum": Pane {
+                            Group {
+                                Line { label: @tr("Tema"); desc: Cfg.win ? @tr("Sistem seçiliyse Windows ayarını izler") : @tr("Sistem seçiliyse masaüstü ayarını izler"); Seg { items: [@tr("Sistem"), @tr("Açık"), @tr("Koyu")]; current: Cfg.theme-i; picked(i) => { Cfg.set-int("theme_i", i); } } }
+                                Sep { }
+                                Line {
+                                    label: @tr("Vurgu rengi");
+                                    desc: @tr("Ana düğme ve seçili öğelerin rengi");
+                                    for c[i] in [#0b66d6, #d03800, #357426]: Rectangle {
+                                        width: 28px;
+                                        height: 28px;
+                                        border-radius: 14px;
+                                        border-width: 2px;
+                                        border-color: Cfg.accent-i == i ? Theme.text : transparent;
+                                        Rectangle { width: 18px; height: 18px; border-radius: 9px; background: c; }
+                                        TouchArea { mouse-cursor: pointer; clicked => { Cfg.set-int("accent_i", i); } }
+                                    }
+                                }
+                                Sep { }
+                                Line { label: "Dil / Language"; desc: @tr("Uygulama arayüzünün dili"); Seg { items: ["Türkçe", "English"]; current: Cfg.lang-i; picked(i) => { Cfg.set-int("lang_i", i); } } }
+                            }
+                            AdvToggle {
+                                open: root.adv-gorunum || Cfg.q != "";
+                                summary: @tr("Satır yüksekliği, animasyonlar");
+                                toggled => { root.adv-gorunum = !root.adv-gorunum; }
+                            }
+                            if root.adv-gorunum || Cfg.q != "": Group {
+                                Line { label: @tr("Satır yüksekliği"); desc: @tr("İndirme listesindeki satırların aralığı"); Seg { items: [@tr("Sıkı"), @tr("Normal"), @tr("Rahat")]; current: Cfg.density-i; picked(i) => { Cfg.set-int("density_i", i); } } }
+                                Sep { }
+                                Line { label: @tr("Animasyonlar"); desc: Cfg.win ? @tr("Sistem, Windows animasyon ayarını izler") : @tr("Sistem, masaüstü animasyon ayarını izler"); Seg { items: [@tr("Sistem"), @tr("Tam"), @tr("Azaltılmış"), @tr("Kapalı")]; current: Cfg.motion-i; picked(i) => { Cfg.set-int("motion_i", i); } } }
+                            }
+                        }
+                        if Cfg.tab == "tarayici": Pane {
+                            Group {
+                                SwitchRow { label: @tr("Tarayıcı indirmelerini yakala"); desc: @tr("Tarayıcıda başlayan indirmeleri otomatik Trawlper'a aktarır"); on: Cfg.intercept; toggled => { Cfg.set-bool("intercept", !Cfg.intercept); } }
+                                Sep { }
+                                SwitchRow { label: @tr("İndirme gelince öne getir"); desc: @tr("Tarayıcıdan indirme gelince Trawlper penceresini açar"); on: Cfg.focus-on-add; toggled => { Cfg.set-bool("focus_on_add", !Cfg.focus-on-add); } }
+                            }
+                            Group {
+                                Line {
+                                    label: @tr("Tarayıcı eklentisi");
+                                    desc: @tr("Tarayıcıdan indirme yakalamak için eklentiyi kur");
+                                    Btn { small: true; text: @tr("Eklentiyi kur"); icon: "puzzle"; clicked => { Cfg.open-ext(); } }
+                                }
+                            }
+                            AdvToggle {
+                                open: root.adv-tarayici || Cfg.q != "";
+                                summary: @tr("Boyut sınırı, dosya türleri, hariç siteler");
+                                toggled => { root.adv-tarayici = !root.adv-tarayici; }
+                            }
+                            if root.adv-tarayici || Cfg.q != "": VerticalLayout {
+                                spacing: 12px;
+                                Group {
+                                    SliderLine { label: @tr("En küçük dosya boyutu"); val: Cfg.min-kb-text; min: 0; max: 10240; step: 128; value: Cfg.min-kb; desc: @tr("Bundan küçük dosyalar tarayıcının kendisinde iner"); live(v) => { Cfg.set-int("min_kb_live", v); } commit(v) => { Cfg.set-int("min_intercept_kb", v); } }
+                                    Sep { }
+                                    SliderLine { label: @tr("Başlamadan önce sor"); val: Cfg.ask-text; min: 0; max: 7; value: Cfg.ask-i; desc: @tr("Bu boyutun üstündeki dosyalarda klasör ve ad seçme penceresi açılır"); live(v) => { Cfg.set-int("ask_i", v); } }
+                                    Sep { }
+                                    VerticalLayout {
+                                        padding-top: 10px;
+                                        padding-bottom: 10px;
+                                        padding-left: 14px;
+                                        padding-right: 14px;
+                                        spacing: 6px;
+                                        HorizontalLayout {
+                                            spacing: 12px;
+                                            Text { text: @tr("Yakalanacak dosya türleri"); color: Theme.text; font-weight: 500; horizontal-stretch: 1; vertical-alignment: center; wrap: word-wrap; }
+                                            Link { text: @tr("Varsayılana dön"); vertical-alignment: center; clicked => { Cfg.default-exts(); } }
+                                        }
+                                        Rectangle {
+                                            height: 68px;
+                                            border-radius: Theme.r2;
+                                            border-width: 1px;
+                                            border-color: ee.has-focus ? Theme.accent : Theme.border;
+                                            ee := TextInput {
+                                                x: 8px;
+                                                y: 6px;
+                                                width: parent.width - 16px;
+                                                height: parent.height - 12px;
+                                                text: Cfg.exts;
+                                                wrap: word-wrap;
+                                                single-line: false;
+                                                font-family: Theme.mono;
+                                                font-size: 12px;
+                                                color: Theme.text;
+                                                changed has-focus => { if !self.has-focus && self.text != Cfg.exts { Cfg.set-str("intercept_exts", self.text); } }
+                                            }
+                                        }
+                                        Text { text: @tr("Uzantıları boşlukla ayır. Boş bırakırsan tüm indirmeler yakalanır."); color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
+                                    }
+                                    Sep { }
+                                    VerticalLayout {
+                                        padding-top: 10px;
+                                        padding-bottom: 10px;
+                                        padding-left: 14px;
+                                        padding-right: 14px;
+                                        spacing: 6px;
+                                        Text { text: @tr("Hariç tutulan siteler"); color: Theme.text; font-weight: 500; wrap: word-wrap; }
+                                        Text { text: @tr("Eklenti menüsündeki \"Bu sitede devralma\" anahtarıyla eklenir"); color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
+                                        if Cfg.skip.length == 0: Text { text: @tr("Henüz hariç tutulan site yok"); color: Theme.text-3; font-size: 12px; }
+                                        for h in Cfg.skip: HorizontalLayout {
+                                            spacing: 6px;
+                                            alignment: start;
+                                            cross-axis-alignment: center;
+                                            Text { text: h; color: Theme.text; font-family: Theme.mono; font-size: 12px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                                            IconBtn { icon: "x"; size: 12px; width: 22px; height: 22px; cross-axis-self-alignment: center; clicked => { Cfg.unskip(h); } }
+                                        }
+                                    }
+                                }
+                                Text { text: @tr("İpucu: Bir bağlantıya") + " Alt " + @tr("basılıyken tıklarsan, kurallar ne derse desin Trawlper'a gider."); color: Theme.text-2; font-size: 12px; wrap: word-wrap; }
+                            }
+                        }
+                        if Cfg.tab == "kurallar": Pane {
+                            Group {
+                                VerticalLayout {
+                                    padding-top: 10px;
+                                    padding-bottom: 10px;
+                                    padding-left: 14px;
+                                    padding-right: 14px;
+                                    spacing: 8px;
+                                    Text { text: @tr("Klasör kuralları"); color: Theme.text; font-weight: 500; wrap: word-wrap; }
+                                    Text { text: @tr("Belirli dosya türlerini ya da siteleri istediğin klasöre kaydeder. İlk uyan kural geçerli olur."); color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
+                                    for r[i] in Cfg.rules: HorizontalLayout {
+                                        spacing: 6px;
+                                        cross-axis-alignment: center;
+                                        Field { mono: true; placeholder: "zip rar"; text: r.a; horizontal-stretch: 1; min-width: 80px; done(v) => { if v != r.a { Cfg.rule(i, 0, v); } } }
+                                        Field { mono: true; placeholder: "github.com"; text: r.b; horizontal-stretch: 1; min-width: 96px; done(v) => { if v != r.b { Cfg.rule(i, 1, v); } } }
+                                        FolderBtn { text: r.c != "" ? r.c : @tr("Klasör seç"); empty: r.c == ""; horizontal-stretch: 2; min-width: 110px; clicked => { Cfg.pick-folder(i); } }
+                                        IconBtn { icon: "x"; size: 14px; cross-axis-self-alignment: center; clicked => { Cfg.del-rule(i); } }
+                                    }
+                                    HorizontalLayout { alignment: start; Btn { small: true; text: @tr("Kural ekle"); icon: "plus"; clicked => { Cfg.add-rule(); } } }
+                                }
+                            }
+                            AdvToggle {
+                                open: root.adv-kurallar || Cfg.q != "";
+                                summary: @tr("Şifreli siteler için giriş bilgileri");
+                                toggled => { root.adv-kurallar = !root.adv-kurallar; }
+                            }
+                            if root.adv-kurallar || Cfg.q != "": Group {
+                                VerticalLayout {
+                                    padding-top: 10px;
+                                    padding-bottom: 10px;
+                                    padding-left: 14px;
+                                    padding-right: 14px;
+                                    spacing: 8px;
+                                    Text { text: @tr("Site girişleri"); color: Theme.text; font-weight: 500; wrap: word-wrap; }
+                                    Text {
+                                        text: Cfg.win ? @tr("Kullanıcı adı ve şifre isteyen siteler için. Şifreler Windows hesabına bağlı olarak şifreli saklanır.") : @tr("Kullanıcı adı ve şifre isteyen siteler için. Şifreler yalnızca senin hesabının okuyabileceği klasörde saklanır.");
+                                        color: Theme.text-3;
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                    }
+                                    for l[i] in Cfg.logins: HorizontalLayout {
+                                        spacing: 6px;
+                                        cross-axis-alignment: center;
+                                        Field { mono: true; placeholder: @tr("ornek.com"); text: l.a; horizontal-stretch: 1; min-width: 88px; done(v) => { if v != l.a { Cfg.login(i, 0, v); } } }
+                                        Field { placeholder: @tr("Kullanıcı adı"); text: l.b; horizontal-stretch: 1; min-width: 88px; done(v) => { if v != l.b { Cfg.login(i, 1, v); } } }
+                                        Field { password: true; placeholder: @tr("Şifre"); text: l.c; horizontal-stretch: 1; min-width: 88px; done(v) => { if v != l.c { Cfg.login(i, 2, v); } } }
+                                        IconBtn { icon: "x"; size: 14px; cross-axis-self-alignment: center; clicked => { Cfg.del-login(i); } }
+                                    }
+                                    HorizontalLayout { alignment: start; Btn { small: true; text: @tr("Giriş ekle"); icon: "plus"; clicked => { Cfg.add-login(); } } }
+                                }
+                            }
+                        }
+                        if Cfg.tab == "bilesen": Pane {
+                            Text { text: @tr("Video ve ses indirmek için gereken yardımcı araçlar. Tek tıkla kurulur, sistem ayarlarına dokunmaz."); color: Theme.text-2; font-size: 13px; wrap: word-wrap; }
+                            Group {
+                                Line {
+                                    label: @tr("Video ve ses araçları");
+                                    desc: @tr("Eksik araçları kurar, kurulu olanları günceller");
+                                    Btn { small: true; kind: "primary"; text: @tr("Hepsini kur ya da güncelle"); busy: Cfg.busy == "all"; enabled: Cfg.busy == ""; clicked => { Cfg.install("all"); } }
+                                }
+                                Sep { }
+                                SwitchRow { label: @tr("Otomatik güncelle"); desc: @tr("Eksikleri kendisi kurar, yt-dlp ve deno araçlarını güncel tutar"); on: Cfg.tools-auto; toggled => { Cfg.set-bool("tools_auto_update", !Cfg.tools-auto); } }
+                            }
+                            AdvToggle {
+                                open: root.adv-bilesen || Cfg.q != "" || Cfg.busy != "";
+                                summary: @tr("yt-dlp, ffmpeg, deno ayrıntıları");
+                                toggled => { root.adv-bilesen = !root.adv-bilesen; }
+                            }
+                            if root.adv-bilesen || Cfg.q != "" || Cfg.busy != "": VerticalLayout {
+                                spacing: 12px;
+                                Group {
+                                    for t[i] in Cfg.tools: VerticalLayout {
+                                        if i > 0: Sep { }
+                                        HorizontalLayout {
+                                            padding-top: 10px;
+                                            padding-bottom: 10px;
+                                            padding-left: 14px;
+                                            padding-right: 14px;
+                                            spacing: 16px;
+                                            VerticalLayout {
+                                                horizontal-stretch: 1;
+                                                alignment: center;
+                                                spacing: 4px;
+                                                HorizontalLayout {
+                                                    spacing: 8px;
+                                                    alignment: start;
+                                                    cross-axis-alignment: center;
+                                                    Text { text: t.name; color: Theme.text; font-weight: 600; vertical-alignment: center; overflow: elide; }
+                                                    Badge { text: t.installed ? @tr("Kurulu") + (t.ver != "" ? " · " + t.ver : "") : @tr("Yok"); ok: t.installed; cross-axis-self-alignment: center; }
+                                                }
+                                                Text { text: t.desc; color: Theme.text-3; font-size: 12px; font-family: t.installed ? Theme.mono : ""; overflow: elide; }
+                                                if Cfg.busy != "" && t.prog-text != "": VerticalLayout {
+                                                    spacing: 4px;
+                                                    Rectangle {
+                                                        height: 4px;
+                                                        border-radius: 2px;
+                                                        background: Theme.track;
+                                                        clip: true;
+                                                        Rectangle { x: 0; width: parent.width * clamp(t.prog, 0, 1); border-radius: 2px; background: Theme.accent; }
+                                                    }
+                                                    Text { text: t.prog-text; color: Theme.text-3; font-size: 12px; overflow: elide; }
+                                                }
+                                            }
+                                            Btn { small: true; cross-axis-self-alignment: center; text: t.installed ? @tr("Güncelle") : @tr("Kur"); busy: Cfg.busy == t.key; enabled: Cfg.busy == ""; clicked => { Cfg.install(t.key); } }
+                                        }
+                                    }
+                                }
+                                Text { text: @tr("Kurulum konumu:") + (Cfg.win ? " %APPDATA%\\Trawl\\bin" : " ~/.local/share/Trawl/bin") + " · " + @tr("Sistemde zaten varsa onlar kullanılır."); color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
+                            }
+                        }
+                        if Cfg.tab == "hakkinda": Pane {
+                            Group {
+                                HorizontalLayout {
+                                    padding: 14px;
+                                    spacing: 12px;
+                                    alignment: start;
+                                    cross-axis-alignment: center;
+                                    Image { source: @image-url("../icons/128x128.png"); width: 40px; height: 40px; cross-axis-self-alignment: center; }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        horizontal-stretch: 1;
+                                        spacing: 2px;
+                                        Text { text: "Trawlper"; color: Theme.text; font-size: 16px; font-weight: 600; }
+                                        Text { text: @tr("Sürüm {0}", Cfg.version) + " · " + @tr("Dosya, video ve ses indirme yöneticisi"); color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
+                                    }
+                                }
+                            }
+                            Group {
+                                About { k: @tr("Veri klasörü"); v: Cfg.win ? "%APPDATA%\\Trawl" : "~/.local/share/Trawl"; }
+                                Sep { }
+                                About { k: @tr("Özellikler"); v: @tr("Hızlı parça indirme, kaldığı yerden devam, video ve ses indirme"); }
+                            }
+                            AdvToggle {
+                                open: root.adv-hakkinda || Cfg.q != "";
+                                summary: @tr("Teknik bilgiler ve lisanslar");
+                                toggled => { root.adv-hakkinda = !root.adv-hakkinda; }
+                            }
+                            if root.adv-hakkinda || Cfg.q != "": Group {
+                                About { k: @tr("Motor"); v: @tr("Rust; dosya başına 32'ye kadar bağlantı, dinamik parça bölme"); }
+                                Sep { }
+                                About { k: @tr("Devam"); v: @tr("Parça durumu üç saniyede bir diske yazılır"); }
+                                Sep { }
+                                About { k: "Video"; v: @tr("yt-dlp, HLS ve DASH akışları, altyazı, bölümler"); }
+                                Sep { }
+                                About { k: @tr("Arayüz"); v: @tr("Slint ile yerel çizim, webview yok"); }
+                                Sep { }
+                                About { k: @tr("Lisanslar"); v: @tr("yt-dlp (Unlicense), FFmpeg (LGPL 2.1), deno (MIT), Plus Jakarta Sans ve JetBrains Mono (OFL), Phosphor (MIT), Slint (Royalty-free)"); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
