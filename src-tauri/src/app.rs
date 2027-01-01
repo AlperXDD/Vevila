@@ -49,7 +49,15 @@ impl App {
 
 pub fn rt() -> &'static tokio::runtime::Runtime {
     static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
-    RT.get_or_init(|| tokio::runtime::Builder::new_multi_thread().enable_all().thread_name("vevila").build().expect("tokio"))
+    RT.get_or_init(|| {
+        let workers = std::thread::available_parallelism().map_or(2, |n| n.get().clamp(2, 4));
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(workers)
+            .enable_all()
+            .thread_name("vevila")
+            .build()
+            .expect("tokio")
+    })
 }
 
 pub fn spawn<F: std::future::Future<Output = ()> + Send + 'static>(f: F) {

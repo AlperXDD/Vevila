@@ -445,6 +445,10 @@ fn crash_log() {
 }
 
 pub fn run() {
+    if std::env::args_os().skip(1).eq([std::ffi::OsString::from("--check-renderer")]) {
+        ui::check_renderer();
+        return;
+    }
     crash_log();
     // Isolated screenshots must not change native host registration or intercept downloads.
     #[cfg(debug_assertions)]

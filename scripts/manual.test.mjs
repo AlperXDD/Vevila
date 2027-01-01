@@ -132,3 +132,37 @@ test("previews are opt-in, muted, exclusive, and expire after eight seconds", as
   handlers.pagehide();
   assert.ok(videos[2].removed);
 });
+
+function overlayFixture() {
+  const code=read("panel.js");
+  const video={isConnected:true,closest:()=>null};
+  const ctx=vm.createContext({
+    document:{pictureInPictureElement:null,elementsFromPoint:()=>[video]},
+    innerWidth:1280, innerHeight:720,
+    getComputedStyle:()=>({visibility:"visible",opacity:"1",pointerEvents:"auto",position:"static"}),
+    root:{}, MIN_W:480,MIN_H:270
+  });
+  vm.runInContext(code.slice(code.indexOf("  const MINI ="),code.indexOf("  function place()")),ctx);
+  const rect={left:0,top:0,right:960,bottom:540,width:960,height:540};
+  return {ctx,video,rect};
+}
+test("small, mini, clipped and picture-in-picture players stay clear",()=>{
+  const {ctx,video,rect}=overlayFixture();
+  assert.ok(ctx.eligible(video,rect));
+  assert.equal(ctx.eligible(video,{...rect,width:400,height:225}),false);
+  assert.equal(ctx.eligible(video,{...rect,top:-220}),false);
+  ctx.document.pictureInPictureElement=video;
+  assert.equal(ctx.eligible(video,rect),false);
+  ctx.document.pictureInPictureElement=null;
+  video.closest=()=>({});
+  assert.equal(ctx.eligible(video,rect),false);
+});
+test("overlay avoids interactive controls under its own shadow host",()=>{
+  const {ctx,video}=overlayFixture();
+  const control={closest(){return this;},contains(){return false;}};
+  ctx.document.elementsFromPoint=(x,y)=> x>800 && y<100 ? [ctx.root,control,video] : [video];
+  assert.equal(ctx.unobstructed(video,840,60,80),false);
+  assert.equal(ctx.unobstructed(video,14,60,80),true);
+  ctx.document.elementsFromPoint=()=>[];
+  assert.equal(ctx.unobstructed(video,14,60,80),false);
+});

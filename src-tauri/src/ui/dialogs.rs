@@ -398,10 +398,30 @@ pub(super) fn closed(c: &mut Ctl, was: &str) {
         "add" => {
             c.dlg.gen += 1;
             c.dlg.step_timer = None;
-            c.w.global::<Add>().set_thumb(Default::default());
+            let a = c.w.global::<Add>();
+            a.set_thumb(Default::default());
+            a.set_entries(model(vec![]));
+            a.set_batch_lines(model(vec![]));
+            a.set_subs(model(vec![]));
+            a.set_qualities(model(vec![]));
+            a.set_input("".into());
+            c.dlg.res = Value::Null;
+            c.dlg.headers.clear();
+            c.dlg.picked = HashSet::new();
+            c.dlg.subs = vec![];
+            c.dlg.batch = vec![];
         }
         "ext" => c.dlg.ext_timer = None,
-        "grab" => c.w.global::<Grab>().set_items(model(vec![])),
+        "grab" => {
+            c.dlg.gen += 1;
+            let g = c.w.global::<Grab>();
+            g.set_items(model(vec![]));
+            g.set_icon(Default::default());
+            c.dlg.page = Value::Null;
+            c.dlg.gheaders.clear();
+            c.dlg.gpicked = HashSet::new();
+            c.dlg.gshown = vec![];
+        }
         _ => {}
     }
 }
@@ -879,6 +899,7 @@ fn first_picks(items: &[Value]) -> HashSet<String> {
 fn open_grab_with(c: &mut Ctl, page: Value, headers: BTreeMap<String, String>) {
     c.dlg.gen += 1;
     c.dlg.step_timer = None;
+    if c.s().get_modal() == "add" { closed(c, "add"); }
     c.dlg.gheaders = headers;
     c.dlg.gpicked = first_picks(page["items"].as_array().map(|a| a.as_slice()).unwrap_or(&[]));
     let icon = page["icon"].as_str().unwrap_or("").to_string();
@@ -891,9 +912,11 @@ fn open_grab_with(c: &mut Ctl, page: Value, headers: BTreeMap<String, String>) {
     g.set_scanning(false);
     g.set_has_icon(false);
     if !icon.is_empty() {
+        let generation = c.dlg.gen;
         app::spawn(async move {
             let b = super::fetch_thumb(&icon).await;
             later(move |c| {
+                if c.dlg.gen != generation { return; }
                 if let Some(b) = b {
                     let g = c.w.global::<Grab>();
                     g.set_icon(slint::Image::from_rgba8(b));
@@ -977,10 +1000,12 @@ fn deep(c: &mut Ctl, d: i32) {
     g.set_depth(d);
     g.set_scanning(true);
     g.set_prog(ss(tf("{p} sayfa tarandı · {n} öğe", &[("p", "0".into()), ("n", "0".into())])));
+    let generation = c.dlg.gen;
     let (app, h) = (c.m.app.clone(), c.dlg.gheaders.clone());
     app::spawn(async move {
         let r = crate::scrape_page(app, url, d as u32, Some(h)).await.and_then(|r| serde_json::to_value(r).map_err(|e| e.to_string()));
         later(move |c| {
+            if c.dlg.gen != generation { return; }
             c.w.global::<Grab>().set_scanning(false);
             match r {
                 Ok(v) => {

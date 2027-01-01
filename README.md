@@ -38,6 +38,8 @@ Yeni indirmeler varsayılan olarak `Downloads/Vevila` klasörüne kaydedilir. Ö
 3. Video sayfasını yenile ve videoyu oynat. Eklentiyi açıp algılanan kaynaklardan birini seç veya bağlantıyı elle gir.
 4. Video ya da ses seçeneğini ve kaliteyi belirle. Uygun doğrudan bağlantılarda tarayıcıya kaydetme seçeneğini de kullanabilirsin.
 
+Turuncu **İndir** düğmesi küçük ve mini oynatıcılarda gizlenir. Normal boyuttaki oynatıcılarda site denetimlerini kapatmayan bir alan arar. Düğme görünmüyorsa tarayıcı araç çubuğundaki Vevila simgesini kullanabilirsin.
+
 Video kartındaki **Önizle** düğmesi MP4 ve desteklenen HLS kaynaklarını 8 saniye sessiz oynatır. Başka bir önizlemeye geçtiğinde veya pencereyi kapattığında oynatma durur. Bazı siteler videonun ayrı bir oynatıcıda açılmasına izin vermeyebilir.
 
 Manuel indirmede süre sınırı veya abonelik yoktur. DRM korumalı içerikler desteklenmez. Yalnızca indirme iznin olan içerikleri kullan.
@@ -52,6 +54,8 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
 node --test scripts/manual.test.mjs
 npm run ext:build
 ```
+
+Windows Skia paketinde bellek kullanımını azaltmak için varsayılan olarak Skia’nın CPU çizimi kullanılır. Ekran kartıyla çizim için uygulamayı `SLINT_BACKEND=winit-skia` ortam değişkeniyle başlatabilirsin. `Vevila.exe --check-renderer` profilini açmadan örnek pencereyi dokuz saniye gösterir.
 
 Windows debug çıktısı `src-tauri/target/debug/vevila.exe` dosyasıdır. Skia derlemesi için GitHub Actions üzerinden **Vevila Windows Skia** iş akışı elle çalıştırılır.
 

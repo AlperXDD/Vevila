@@ -134,7 +134,7 @@ pub struct Manager {
     /// köprü portu açılamadıysa nedeni
     pub bridge_err: Mutex<String>,
     last_views: Mutex<Vec<TaskView>>,
-    last_saved: Mutex<Vec<u8>>,
+    last_saved: Mutex<Option<[u8; 32]>>,
     /// zamanlayıcı aralığında mıydık, None henüz bakılmadı
     sched_in: Mutex<Option<bool>>,
     sched_ids: Mutex<std::collections::HashSet<String>>,
@@ -261,7 +261,7 @@ impl Manager {
             ext_info: Mutex::new(Default::default()),
             bridge_err: Mutex::new(String::new()),
             last_views: Mutex::new(Default::default()),
-            last_saved: Mutex::new(vec![]),
+            last_saved: Mutex::new(None),
             sched_in: Mutex::new(None),
             sched_ids: Mutex::new(Default::default()),
             ui_up: AtomicBool::new(false),
@@ -306,7 +306,9 @@ impl Manager {
         let sf = StateFile { settings, tasks };
         if let Ok(b) = serde_json::to_vec(&sf) {
             // değişmediyse diske dokunma
-            if *last == b {
+            use sha2::Digest;
+            let fingerprint: [u8; 32] = sha2::Sha256::digest(&b).into();
+            if *last == Some(fingerprint) {
                 return;
             }
             let tmp = state_path().with_extension("tmp");
@@ -316,7 +318,7 @@ impl Manager {
                 f.sync_all()
             });
             if ok.is_ok() && std::fs::rename(tmp, state_path()).is_ok() {
-                *last = b;
+                *last = Some(fingerprint);
             }
         }
     }
@@ -582,7 +584,7 @@ impl Manager {
                         d.finished = now();
                         d.refresh_tries = 0;
                         d.stage.clear();
-                        d.segs.clear();
+                        d.segs = Vec::new();
                         if d.size == 0 {
                             d.size = t.get_done();
                         }

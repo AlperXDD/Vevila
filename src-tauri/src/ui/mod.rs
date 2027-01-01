@@ -121,7 +121,8 @@ pub(crate) struct Ctl {
     session: u64,
     eta_total: f64,
     detail_id: String,
-    thumbs: HashMap<String, Option<slint::Image>>,
+    thumbs: std::collections::VecDeque<(String, Option<slint::Image>)>,
+    thumb_job: Option<tokio::task::JoinHandle<()>>,
     pub(crate) dlg: dialogs::Dialogs,
     /// inmiş güncelleme
     update: Option<std::path::PathBuf>,
@@ -129,7 +130,37 @@ pub(crate) struct Ctl {
 }
 
 
+// CPU-backed Skia avoids the GPU device and swap-chain allocations on Windows.
+// SLINT_BACKEND=winit-skia still selects hardware acceleration explicitly.
+pub(super) fn configure_renderer() {
+    #[cfg(all(windows, feature = "skia"))]
+    if std::env::var_os("SLINT_BACKEND").is_none() {
+        let _ = slint::BackendSelector::new()
+            .backend_name("winit".into())
+            .renderer_name("skia-software".into())
+            .select();
+    }
+}
+
+// Reproducible renderer-only smoke test. Never load a profile, register the
+// browser bridge or run downloads. The sample window closes automatically.
+pub(super) fn check_renderer() {
+    configure_renderer();
+    let w = MainWindow::new().expect("renderer");
+    let s = w.global::<S>();
+    s.set_has_tasks(true);
+    s.set_rows(model((1..=12).map(|i| TaskItem {
+        id: i.to_string().into(),
+        name: format!("Vevila {i}.mp4").into(),
+        is_done: true,
+        ..Default::default()
+    }).collect()));
+    slint::Timer::single_shot(Duration::from_secs(9), || { let _ = slint::quit_event_loop(); });
+    let _ = w.run();
+}
+
 pub fn run(m: Arc<Manager>) {
+    configure_renderer();
     let s = m.settings.lock().clone();
     let _ = slint::set_xdg_app_id("vevila");
     let w = MainWindow::new().expect("pencere açılamadı");
@@ -173,7 +204,8 @@ pub fn run(m: Arc<Manager>) {
         session: 0,
         eta_total: -1.0,
         detail_id: String::new(),
-        thumbs: HashMap::new(),
+        thumbs: Default::default(),
+        thumb_job: None,
         dlg: Default::default(),
         update: None,
         timers: vec![],
@@ -720,11 +752,16 @@ impl Ctl {
 
     fn detail(&mut self) {
         let Some(tk) = self.focused().cloned() else {
-            self.s().set_has_detail(false);
-            self.detail_id.clear();
+            if !self.detail_id.is_empty() {
+                self.s().set_detail(Default::default());
+                self.s().set_has_detail(false);
+                self.detail_id.clear();
+                self.cancel_thumbnail();
+            }
             return;
         };
         if self.detail_id != tk.id {
+            self.cancel_thumbnail();
             self.detail_id = tk.id.clone();
             self.s().set_sum("".into());
             self.s().set_sum_res("".into());
@@ -763,7 +800,7 @@ impl Ctl {
                 String::new()
             };
         let segs: Vec<Seg3> = tk.segs.iter().map(|g| Seg3 { a: g[0], b: g[1], f: g[2] }).collect();
-        let thumb = if tk.thumb.is_empty() { None } else { self.thumb(&tk.thumb) };
+        let thumb = if tk.thumb.is_empty() || !self.s().get_detail_open() { None } else { self.thumb(&tk.thumb) };
         let d = Detail {
             id: ss(&tk.id),
             title: ss([&tk.name, &tk.title].into_iter().find(|s| !s.is_empty()).cloned().unwrap_or_else(|| fmt::host(&tk.url))),
@@ -797,21 +834,38 @@ impl Ctl {
         self.s().set_has_detail(true);
     }
 
-    fn thumb(&mut self, url: &str) -> Option<slint::Image> {
-        if let Some(i) = self.thumbs.get(url) {
-            return i.clone();
+    fn cancel_thumbnail(&mut self) {
+        if let Some(handle) = self.thumb_job.take() {
+            handle.abort();
+            self.thumbs.retain(|(_, image)| image.is_some());
         }
-        self.thumbs.insert(url.to_string(), None);
-        let u = url.to_string();
-        app::spawn(async move {
+    }
+
+    fn thumb(&mut self, url: &str) -> Option<slint::Image> {
+        if let Some(i) = self.thumbs.iter().position(|(key, _)| key == url) {
+            let hit = self.thumbs.remove(i)?;
+            let image = hit.1.clone();
+            self.thumbs.push_front(hit);
+            return image;
+        }
+        self.cancel_thumbnail();
+        self.thumbs.truncate(3);
+        self.thumbs.push_front((url.to_owned(), None));
+        let u = url.to_owned();
+        let id = self.detail_id.clone();
+        self.thumb_job = Some(app::rt().spawn(async move {
             let buf = fetch_thumb(&u).await;
             later(move |c| {
-                if let Some(b) = buf {
-                    c.thumbs.insert(u, Some(slint::Image::from_rgba8(b)));
+                if c.detail_id != id { return; }
+                let Some((key, image)) = c.thumbs.front_mut() else { return };
+                if key != &u { return; }
+                c.thumb_job = None;
+                if let Some(buf) = buf {
+                    *image = Some(slint::Image::from_rgba8(buf));
                     c.detail();
                 }
             });
-        });
+        }));
         None
     }
 
@@ -1667,16 +1721,48 @@ fn pending(ids: &[String], add: bool) {
     let _ = std::fs::write(pending_path(), serde_json::to_vec(&s).unwrap_or_default());
 }
 
+fn decode_thumb(bytes: &[u8]) -> Option<slint::SharedPixelBuffer<slint::Rgba8Pixel>> {
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(4096);
+    limits.max_image_height = Some(4096);
+    limits.max_alloc = Some(32 * 1024 * 1024);
+    reader.limits(limits);
+    let img = reader.decode().ok()?.thumbnail(480, 270).to_rgba8();
+    let (w, h) = img.dimensions();
+    Some(slint::SharedPixelBuffer::clone_from_slice(img.as_raw(), w, h))
+}
+
 async fn fetch_thumb(u: &str) -> Option<slint::SharedPixelBuffer<slint::Rgba8Pixel>> {
-    let b = reqwest::Client::new().get(u).timeout(Duration::from_secs(15)).send().await.ok()?.bytes().await.ok()?;
+    const MAX_BYTES: usize = 3 * 1024 * 1024;
+    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    let permit = SLOTS.acquire().await.ok()?;
+    let mut response = CLIENT.get_or_init(reqwest::Client::new).get(u)
+        .timeout(Duration::from_secs(12)).send().await.ok()?.error_for_status().ok()?;
+    if response.content_length().is_some_and(|n| n > MAX_BYTES as u64) { return None; }
+    let mut data = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if chunk.len() > MAX_BYTES - data.len() { return None; }
+        data.extend_from_slice(&chunk);
+    }
     tokio::task::spawn_blocking(move || {
-        let img = image::load_from_memory(&b).ok()?.thumbnail(640, 640).to_rgba8();
-        let (w, h) = img.dimensions();
-        Some(slint::SharedPixelBuffer::clone_from_slice(img.as_raw(), w, h))
-    })
-    .await
-    .ok()
-    .flatten()
+        let _permit = permit;
+        decode_thumb(&data)
+    }).await.ok().flatten()
+}
+
+#[test]
+fn thumbnail_dimensions_and_limits() {
+    fn png(w: u32, h: u32) -> Vec<u8> {
+        let mut data = std::io::Cursor::new(Vec::new());
+        image::RgbImage::new(w, h).write_to(&mut data, image::ImageFormat::Png).unwrap();
+        data.into_inner()
+    }
+    let img = decode_thumb(&png(960, 540)).unwrap();
+    assert_eq!((img.width(), img.height()), (480, 270));
+    assert!(decode_thumb(&png(4097, 1)).is_none());
+    assert!(decode_thumb(b"invalid").is_none());
 }
 
 /// iki notalı kısa tık

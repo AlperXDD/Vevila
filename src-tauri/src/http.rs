@@ -95,7 +95,7 @@ fn classify(code: u16, body: &str, others: u32) -> Option<Refusal> {
         _ => None,
     }
 }
-const FLUSH: usize = 512 * 1024;
+const FLUSH: usize = 128 * 1024;
 
 #[derive(Serialize, Clone, Debug, Default)]
 pub struct Probe {
